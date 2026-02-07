@@ -224,18 +224,57 @@ class USR02_manager:
                 if obj:
                     obj.set_cracked_passwd()
 
-    def parse_suim(self, SUIM_file):
-        # Mode 1
+    def test_suim_modes(self, SUIM_file):
+        """3 SUIM format differents to test..."""
+        SUIM_MODES = [
+            {
+                "mode": 1,
+                "header_skip": 10,
+                "suim_count_index": 2,
+                "tcode_index": 6
+            },
+            {
+                "mode": 2,
+                "header_skip": 9,
+                "suim_count_index": 2,
+                "tcode_index": 5,
+            },
+            {
+                "mode": 3,
+                "header_skip": 9,
+                "suim_count_index": 0,
+                "tcode_index": 3,
+            }
+        ]
+
+        try:
+            for mode in SUIM_MODES:
+                log_info(f'SUIM mode {mode["mode"]}')
+                ret = self.open_suim_files(SUIM_file, mode)
+                if ret:
+                    break
+            if not(ret):
+                log_error("Error when reading SUIM files, all mode are not working...")
+            
+        except Exception as e:
+            log_error(e)
+            log_error(f'Error reading SUIM with mode {mode["mode"]}')
+
+
+    def open_suim_files(self, SUIM_file, mode):
         try:
             with open(SUIM_file, "rb") as fd:
-                #log("SUIM - Mode 1")
-                # Skip header
-                for _ in range(10):  
-                    if _ == 2:
-                        suim_count = int(fd.readline().strip().decode().split(":")[1])
-                    if _ == 6:
+                for _ in range (mode["header_skip"]):
+                    if _ == mode["suim_count_index"]:
+                        row = fd.readline().strip().decode()
+                        if mode["mode"] == 1:
+                            suim_count = int(row.split(":")[1])
+                        elif mode["mode"] == 2 or mode["mode"] == 2:
+                            suim_count = int(row.split("(")[1].split(" ")[0])
+                    if _ == mode["tcode_index"]:
                         tcode = " ".join((fd.readline().strip().decode().split())).rsplit(" ", 1)[1]
                     next(fd)
+
                 for line in fd:
                     row = line.strip()
                     if row[:5] != METADATA:
@@ -243,53 +282,9 @@ class USR02_manager:
                         obj = self.get_user_by_bname(username)
                         if obj:
                             obj.tcode.append(tcode)
-        # Mode 2
+                return True
         except:
-            with open(SUIM_file, "rb") as fd:
-                try:
-                    log("SUIM - Mode 2")
-                    # Skip header
-                    for _ in range(9):  
-                        if _ == 2:
-                            row = fd.readline().strip().decode()
-                            row = row.split("(")[1].split(" ")
-                            suim_count = int(row[0])
-                        if _ == 5:
-                            tcode = " ".join((fd.readline().strip().decode().split())).rsplit(" ", 1)[1]
-                        next(fd)
-                    for line in fd:
-                        row = line.strip()
-                        if row[:5] != METADATA:
-                            username = row.split(SEP)[1].decode().replace(" ", "")
-                            obj = self.get_user_by_bname(username)
-                            if obj:
-                                obj.tcode.append(tcode)
-                except:
-                    pass
-
-                try:
-                    with open(SUIM_file, "rb") as fd:
-                        try:
-                            log("SUIM - Mode 3")
-                            # Skip header
-                            for _ in range(9):  
-                                if _ == 0:
-                                    suim_count = int(fd.readline().strip().decode().split("(")[1].split(" ")[0])
-                                if _ == 3:
-                                    tcode = " ".join((fd.readline().strip().decode().split())).rsplit(" ", 1)[1]
-                                next(fd)
-                            for line in fd:
-                                row = line.strip()
-                                if row[:5] != METADATA:
-                                    username = row.split(SEP)[1].decode().replace(" ", "")
-                                    obj = self.get_user_by_bname(username)
-                                    if obj:
-                                        obj.tcode.append(tcode)
-                        except:
-                            log(row)
-                            log(f"Can't parse SUIM file, please check SUIM file {SUIM_file}")
-                except:
-                            log(f"Issue with SUIM file {SUIM_file}")
+            return False
 
 
 
@@ -606,7 +601,7 @@ def main():
 
     if args.suim_file:
         for file in args.suim_file:
-            usr02_manager.parse_suim(file)
+            usr02_manager.test_suim_modes(file)
 
     usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['hide_passwd'])
 
