@@ -49,13 +49,13 @@ def log(MSG):
     sys.stderr.write(f"  {MSG}\n")
 
 def log_error(MSG):
-    log(f"{bcolors.LIGHTRED}{MSG}{bcolors.ENDC}")
+    log(f"{bcolors.LIGHTRED}[!] {MSG}{bcolors.ENDC}")
 
 def log_info(MSG):
-    log(f"{bcolors.DARKGREY}{MSG}{bcolors.ENDC}")
+    log(f"{bcolors.DARKGREY}[i] {MSG}{bcolors.ENDC}")
 
 def log_success(MSG):
-    log(f"{bcolors.GREEN}{MSG}{bcolors.ENDC}")
+    log(f"{bcolors.GREEN}{MSG}[+] {bcolors.ENDC}")
 
 class USR02_manager:
     def __init__(self, mandant=None):
@@ -135,17 +135,17 @@ class USR02_manager:
                 if ("ACTIVE" in entry.expired ) and ("UNLOCKED" in entry.locked):
                     if dialog:
                         if ("Dial" in entry.type):
-                            entry.print_cracked_pwd()
+                            entry.print_attr()
                     else:
-                        entry.print_cracked_pwd()
+                        entry.print_attr()
             else:
                 if dialog:
                     if ("Dial" in entry.type):
-                        entry.print_cracked_pwd()
+                        entry.print_attr()
                     else:
-                        entry.print_cracked_pwd()
+                        entry.print_attr()
                 else:
-                    entry.print_cracked_pwd()
+                    entry.print_attr()
         print(header)
         print()
 
@@ -181,7 +181,7 @@ class USR02_manager:
                 if len(entry.ISSHA) != 0:
                     fd.write(f"{entry.BNAME}:{entry.ISSHA}\n")
 
-        print(f"{bcolors.GREEN}[+] Traitement terminé{bcolors.ENDC}")
+        log_success("Hash files generated successfully")
     
     def parse_potfile(self, potfile):
         """Parse potfile
@@ -190,35 +190,39 @@ class USR02_manager:
             for row in fd.readlines():
                 try:
                     hash, password = row.strip().split(":", 1)
-                except:
-                    pass
-                    #log("EOF potfile")
+                except Exception as e:
+                    log_error(f"Issue on row: '{row.strip()}' with the error: {e}'")
+                    log_error("Error when reading potfile hash, expected format: 'HASH:PASSWORD'")
+                    sys.exit(1)
+
                 # Testing for BCODE
                 if hash.find('$') >= 0 and len(hash.split('$')[1]) == 16:
                     username = hash.split('$')[0]
                     obj = self.get_user_by_bname(username)
                     if obj:
-                        obj.cracked_bcode = password 
+                        obj.cracked_passwords["bcode"] = password
                 # Testing for PASSCODE
                 elif hash.find('$') >= 0 and len(hash.split('$')[1]) == 40:
                     username = hash.split('$')[0]
                     obj = self.get_user_by_bname(username)
                     if obj:
-                        obj.cracked_passcode = password
+                        obj.cracked_passwords["passcode"] = password
                 # ISSHA
                 elif hash.find('{x-issha, 1024}') >= 0:
                     obj = self.get_user_by_issha(hash)
                     if obj:
-                        obj.cracked_iSSHA = password
+                        obj.cracked_passwords["x-issha"] = password
                         obj.hash_type = "{x-issha, 1024}"
                 elif hash.find('{x-isSHA512, 15000}') >= 0:
                     obj = self.get_user_by_issha(hash)
                     if obj:
-                        obj.cracked_iSSHA = password
+                        obj.cracked_passwords["x-issha"] = password
                         obj.hash_type = "{x-isSHA512, 15000}"
                 else:
-                    log(f"Unknown SAP hash {hash}")
-                    sys.stderr.write("\n") 
+                    log_error(f"Unknown SAP hash {hash}")
+
+                if obj:
+                    obj.set_cracked_passwd()
 
     def parse_suim(self, SUIM_file):
         # Mode 1
@@ -290,104 +294,127 @@ class USR02_manager:
 
 
 class USR02:
+    # CONST of the class USR02
+    FIELD_POSITIONS = {
+            'mandant': 0,
+            'bname': 1, 
+            'type': 5,
+            'bcode': 2,
+            'passcode': 33,
+            'iSSHA': 42,
+            'expired': 4,
+            'login_attempts': 7,
+            'locked': 8,
+            'date_locked': 41
+        }
+
+    USER_TYPES = {
+        'A': ('Dialog', bcolors.GREEN),
+        'B': ('Système', bcolors.YELLOW),
+        'C': ('Communication', bcolors.YELLOW), 
+        'L': ('Réfer.', bcolors.YELLOW),
+        'S': ('Service', bcolors.YELLOW)
+    }
+
     def __init__(self):
-        # Number Fields (NF)
-        self.NF_mandant = 0
-        self.NF_bname = 1
-        self.NF_type = 5
-        self.NF_bcode = 2
-        self.NF_passcode = 33
-        self.NF_iSSHA = 42
-        self.NF_expired = 4
-        self.NF_login_attempts = 7
-        self.NF_locked = 8
-        self.NF_date_locked = 41
+        # Field positions
+        for field, pos in self.FIELD_POSITIONS.items():
+            setattr(self, f'NF_{field}', pos)
+
         # Values
         self.status = ""
         self.sid = SID
         self.mandant = "" 
         self.bname = ""
         self.type = ""
-        self.bcode = "0000000000000000"
-        self.passcode = "0000000000000000000000000000000000000000"
-        self.iSSHA = ""
-        self.cracked_bcode = False
-        self.cracked_passcode = False
-        self.cracked_iSSHA = False
+        self.bcode = DEFAULT_BCODE
+        self.passcode = DEFAULT_PASSCODE
+        self.iSSHA = DEFAULT_ISSHA
+
+        # States
+        self.cracked_passwords = {
+            'bcode': False,
+            'passcode': False,
+            'x-issha': False
+        }
+
         self.password = ""
         self.hash_type = ""
-        self.expired = ""
+        self.expired = False
         self.login_attempts = ""
-        self.locked = ""
+        self.locked = False
         self.date_locked = ""
         self.tcode = []
         self.hide = False
 
     def parse_mandant(self, mandt):
+        """Parse mandant"""
         if len(mandt) > 0:
             self.mandant = mandt.decode()
 
     def parse_type(self, type):
-        type = type.decode()
-        if "A " in type or type == "A":
-            self.type = f"{bcolors.GREEN}Dialog{bcolors.ENDC}"
-        elif "B " in type == "B":
-            self.type = f"{bcolors.YELLOW}Système{bcolors.ENDC}"
-        elif "C " in type == "C":
-            self.type = f"{bcolors.YELLOW}Communication{bcolors.ENDC}"
-        elif "L " in type == "L":
-            self.type = f"{bcolors.YELLOW}Réfer.{bcolors.ENDC}"
-        elif "S " in type == "S":
-            self.type = f"{bcolors.YELLOW}Service{bcolors.ENDC}"
+        """Parse account type"""
+        # Take the first letter of the account type (A, B, C, L, S)
+        type = type.decode().replace(" ","")[0]
+        if type in self.USER_TYPES:
+            label, color = self.USER_TYPES[type]
+            self.type = f"{color}{label}{bcolors.ENDC}"
 
-    def is_lock(self, lock, date):
-        if int(lock) != 0:
+    def is_locked(self, locked, date):
+        """Check if the account is locked"""
+        if locked:
             self.locked = f"{bcolors.RED}LOCKED{bcolors.ENDC}"
             self.date_locked = date
         else:
             self.locked = f"{bcolors.GREEN}UNLOCKED{bcolors.ENDC}"
 
     def is_expired(self, expired):
-        if expired != DEFAULT_DATE:
+        """Check if the account is expired"""
+        if not(expired) or expired == DEFAULT_DATE:
+            self.expired = f"{bcolors.GREEN}ACTIVE{bcolors.ENDC}"
+
+        else:
             target_date = datetime.strptime(expired, "%d.%m.%Y").date()
             current_date = datetime.now().date()
+
             if current_date >= target_date:
                 self.expired = f"{bcolors.RED}EXPIRED{bcolors.ENDC}"
             else: 
                 self.expired = f"{bcolors.YELLOW}{expired}{bcolors.ENDC}"
-        else:
-            self.expired = f"{bcolors.GREEN}ACTIVE{bcolors.ENDC}"
-
+            
     def is_login_attempts(self, attempts):
+        """Parse login attempts"""
         if int(attempts) > 0:
             self.login_attempts = f"{bcolors.RED}{attempts}{bcolors.ENDC}"
         else:
             self.login_attempts = f"{bcolors.GREEN}{attempts}{bcolors.ENDC}"
 
     def check_pwd_exists(self):
+        """Check if no hash exists in USR02 for a user"""
         if self.bcode == DEFAULT_BCODE and self.passcode == DEFAULT_PASSCODE and self.iSSHA == DEFAULT_ISSHA:
             log_info(f"No hash identified in USR02 for {self.bname}")
 
-    def print_cracked_pwd(self):
-        if self.cracked_iSSHA:
-            self.password = self.cracked_iSSHA
-            self.print_attr()
-        elif self.cracked_passcode and self.iSSHA == DEFAULT_ISSHA:
-            self.password = self.cracked_passcode
+    def set_cracked_passwd(self):
+        """Priority: iSSHA > PASSCODE > BCODE"""
+        if self.cracked_passwords["x-issha"]:
+            self.password = self.cracked_passwords["x-issha"]
+        elif self.cracked_passwords["passcode"] and self.iSSHA == DEFAULT_ISSHA:
+            self.password = self.cracked_passwords["passcode"]
             self.hash_type = "PASSCODE"
-            self.print_attr()
-        elif self.cracked_bcode and self.passcode == DEFAULT_PASSCODE and self.iSSHA == DEFAULT_ISSHA:
-            self.password = self.cracked_bcode
+        elif self.cracked_passwords["bcode"] and self.passcode == DEFAULT_PASSCODE and self.iSSHA == DEFAULT_ISSHA:
+            self.password = self.cracked_passwords["bcode"]
             self.hash_type = "BCODE"
-            self.print_attr()
-        else:
-            self.print_attr()
+
 
     def print_attr(self):
         if self.hide and len(self.hash_type) > 0:
-            self.password = '************'
-        self.output = f"| {self.sid:3} | {self.bname:18} | {self.mandant:10} | {self.type:22} | {self.password:<18} | {self.hash_type:<20} | {self.locked:18} | {self.expired:19} | {self.login_attempts:23} | {', '.join(self.tcode):40} |"
+            self.password[2:] = '************'
+
+        self.output = f"| {self.sid:3} | {self.bname:18} | {self.mandant:<10} | " \
+                    + f"{self.type:22} | {self.password:<18} | {self.hash_type:<20} | " \
+                    + f"{self.locked:18} | {self.expired:19} | {self.login_attempts:23} | {', '.join(self.tcode):40} |"
         print(self.output)
+
 
     def printAttributes(self):
         print()
@@ -407,10 +434,10 @@ def open_USR02(USR02_manager, USR02_file, SE17=False):
     """Parse USR02 file according to the SE16 or SE17 mode"""
     # USR02 with SE17
     if SE17:
-        log_info(f"[i] Mode SE17 enabled for {USR02_file}")
+        log_info(f"Mode SE17 enabled for {USR02_file}")
         use_mode_SE17(USR02_manager, USR02_file)
     else:
-        log_info(f"[i] Mode SE16 enabled for {USR02_file}")
+        log_info(f"Mode SE16 enabled for {USR02_file}")
         parse_standard_format(USR02_manager, USR02_file)
         
 
@@ -428,6 +455,7 @@ def parse_standard_format(USR02_manager, USR02_file):
                     
 
 def use_mode_SE17(USR02_manager, USR02_file):
+    """SE17 Mode"""
     completed_chunk = False
     with open(USR02_file, "rb") as fd:
         # Skip header
@@ -479,7 +507,7 @@ def parse_USR02(USR02_manager, data):
     entry.parse_mandant(data[entry.NF_mandant])
     entry.parse_type(data[entry.NF_type])
     entry.is_expired(data[entry.NF_expired].decode())
-    entry.is_lock(data[entry.NF_locked].decode(), data[entry.NF_date_locked].decode())
+    entry.is_locked(data[entry.NF_locked].decode(), data[entry.NF_date_locked].decode())
     entry.is_login_attempts(data[entry.NF_login_attempts].decode())
     entry.check_pwd_exists()
     USR02_manager.add_entry(entry)
@@ -531,12 +559,12 @@ def usage():
 
     parser.add_argument('--sid', required=True, help='SID')
     parser.add_argument('--mandant', type=int, help='Mandant (000-999) required except with se17 import mode')
-    parser.add_argument('--usr02-file', required=True, help='USR02 file')
-    parser.add_argument('--se17', action="store_true", help='USR02 Table exported via SE17')
+    parser.add_argument('--usr02-file', required=True, help='USR02 file exported via SE16,SE16N (unconverted format)')
+    parser.add_argument('--se17', action="store_true", help='USR02 Table exported via SE17 (unconverted format)')
     parser.add_argument('--hashcat-output', action="store_true", help='Generate hash output for hashcat: <SID>-USR02-HASHCAT.<TYPE>')
     parser.add_argument('--john-output', action="store_true", help='GEnerate hash output for john the ripper: <SID>-USR02-JOHN.<TYPE>')
     parser.add_argument('--potfile', help='Give potfile to identify compromised users')
-    parser.add_argument('--suim_file', action='append', help='Give suim file[s]')
+    parser.add_argument('--suim_file', action='append', help='Give suim file[s] (unconverted format)')
     parser.add_argument('--active-only', action='store_true', help='Show only active users (not expired or locked)')
     parser.add_argument('--dialog-only', action='store_true', help='Show Dialog users only')
     parser.add_argument('--hide-pwd', action='store_true', help='Hide passwords')
@@ -548,6 +576,7 @@ def usage():
 
 
 def main():
+    print()
     global SID
     args = usage()
     SID = args.sid
