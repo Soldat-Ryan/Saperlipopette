@@ -41,18 +41,21 @@ class bcolors:
 
 
 def log(MSG):
-    sys.stderr.write(f"{bcolors.LIGHTRED}[!] {MSG}{bcolors.ENDC}\n")
+    sys.stderr.write(f"{bcolors.LIGHTRED}  {MSG}{bcolors.ENDC}\n")
 
 
 class USR02_manager:
-    def __init__(self):
+    def __init__(self, mandant=None):
         self.entries = []
         self.bname_index = {}
         self.type_index = {}
         self.iSSHA_index = {}
+        self.mandant = mandant
 
     def add_entry(self, usr02_obj):
         """Ajoute un objet USR02 et met à jour tous les index"""
+        if self.mandant:
+            usr02_obj.mandant = self.mandant
         index = len(self.entries)
         self.entries.append(usr02_obj)
         
@@ -109,6 +112,7 @@ class USR02_manager:
         print(f"| {'SID':3} | {'BNAME':18} | {'MANDANT':10} | {'TYPE':13} | {'PASSWORD':<18} | {'CRACKED HASH TYPE':<20} | {'LOCKED':9} | {'EXPIRED':10} | {'LOGIN ATTEMPTS':10} | {'TCODE':40}")
         print(header)
         for entry in self.entries:
+            count += 1
             if hide_pwd:
                 entry.hide = True
 
@@ -117,13 +121,13 @@ class USR02_manager:
             if active:
                 if ("ACTIVE" in entry.expired ) and ("UNLOCKED" in entry.locked):
                     if dialog:
-                        if ("Dialog" in entry.type):
+                        if ("Dial" in entry.type):
                             entry.print_cracked_pwd()
                     else:
                         entry.print_cracked_pwd()
             else:
                 if dialog:
-                    if ("Dialog" in entry.type):
+                    if ("Dial" in entry.type):
                         entry.print_cracked_pwd()
                     else:
                         entry.print_cracked_pwd()
@@ -312,15 +316,15 @@ class USR02:
 
     def parse_type(self, type):
         type = type.decode()
-        if type == "A":
+        if "A " in type or type == "A":
             self.type = f"{bcolors.GREEN}Dialog{bcolors.ENDC}"
-        elif type == "B":
+        elif "B " in type == "B":
             self.type = f"{bcolors.YELLOW}Système{bcolors.ENDC}"
-        elif type == "C":
+        elif "C " in type == "C":
             self.type = f"{bcolors.YELLOW}Communication{bcolors.ENDC}"
-        elif type == "L":
+        elif "L " in type == "L":
             self.type = f"{bcolors.YELLOW}Réfer.{bcolors.ENDC}"
-        elif type == "S":
+        elif "S " in type == "S":
             self.type = f"{bcolors.YELLOW}Service{bcolors.ENDC}"
 
     def is_lock(self, lock, date):
@@ -363,9 +367,11 @@ class USR02:
             self.password = self.cracked_bcode
             self.hash_type = "BCODE"
             self.print_attr()
+        else:
+            self.print_attr()
 
     def print_attr(self):
-        if self.hide:
+        if self.hide and len(self.hash_type) > 0:
             self.password = '************'
         self.output = f"| {self.sid:3} | {self.bname:18} | {self.mandant:10} | {self.type:22} | {self.password:<18} | {self.hash_type:<20} | {self.locked:18} | {self.expired:19} | {self.login_attempts:23} | {', '.join(self.tcode):40} |"
         print(self.output)
@@ -453,21 +459,50 @@ def parse_USR02(USR02_manager, data):
     USR02_manager.add_entry(entry)
 
 
-def parse_SUIM(BNAME, TCODE):
-    """Parse TCODE executed according to BNAME
-    """
-    pass
+def validate_args(args, parser):
+    """Validate all args"""
+    errors = []
 
+    # SID format
+    if (len(args.sid) != 3):
+        errors.append("SID error format, expected lenght == 3)")
 
-def parse_RSECTAB(FILE):
-    """Parse RSECTAB
-    """
-    pass
+    # Mandant
+    ## Mandant required except for se17
+    if (not(args.se17) and not(args.mandant)):
+        errors.append("Mandant required")
+
+    ## Mandant format
+    elif not(args.se17) and args.mandant > 999:
+        errors.append("Mandant error format, expected 000-999")
+
+    ## USR02 file exists
+    if args.usr02_file and not(os.path.exists(args.usr02_file)):
+        errors.append("USR02 file does not exist")
+
+    ## Potfile exists
+    if args.potfile and not(os.path.exists(args.potfile)):
+        errors.append(f"{args.potfile} Potfile does not exist")
+
+    ## SUIM FILES EXIST
+    if args.suim_file:
+        for file in args.suim_file:
+            if not(os.path.exists(file)):
+                errors.append(f"SUIM {file} does not exist")
+    
+    if errors:
+        print()
+        for error in errors:
+            log(f"❌ {error}")
+        print()
+        parser.print_help()
+        sys.exit(1)
+
 
 def usage():
+    """Parse arguments"""
     parser = argparse.ArgumentParser()
 
-    # parameter --endpoint waits value like --endpoints <endpoint>
     parser.add_argument('--sid', required=True, help='SID')
     parser.add_argument('--mandant', type=int, help='Mandant (000-999) required except with se17 import mode')
     parser.add_argument('--usr02-file', required=True, help='USR02 file')
@@ -479,48 +514,9 @@ def usage():
     parser.add_argument('--active-only', action='store_true', help='Show only active users (not expired or locked)')
     parser.add_argument('--dialog-only', action='store_true', help='Show Dialog users only')
     parser.add_argument('--hide-pwd', action='store_true', help='Hide passwords')
-    # parameter --code waits value and got default value if not specified
-    #parser.add_argument('--code', default='0101', help='give code')
 
     args = parser.parse_args()
-
-    # SID FORMAT
-    if (len(args.sid) != 3):
-        log("SID error format, expected lenght == 3)")
-        parser.print_help()
-        sys.exit(1)
-
-    # MANDANT
-    ## MANDANT REQUIRED EXCEPT FOR SE17
-    if (not(args.se17) and not(args.mandant)):
-        log("Mandant required")
-        parser.print_help()
-        sys.exit(1)
-    ## MANDANT FORMAT
-    elif not(args.se17) and args.mandant > 999:
-        log("Mandant error format, expected 000-999")
-        parser.print_help()
-        sys.exit(1)
-
-    ## USR02 FILE EXISTS
-    if args.usr02_file and not(os.path.exists(args.usr02_file)):
-        log("USR02 file does not exist")
-        parser.print_help()
-        sys.exit(1)
-
-    ## POTFILE EXISTS
-    if args.potfile and not(os.path.exists(args.potfile)):
-        log(f"{args.potfile} Potfile does not exist")
-        parser.print_help()
-        sys.exit(1)
-
-    ## SUIM FILES EXIST
-    if args.suim_file:
-        for file in args.suim_file:
-            if not(os.path.exists(file)):
-                log(f"SUIM {file} does not exist")
-                parser.print_help()
-                sys.exit(1)
+    validate_args(args, parser)
 
     return args
 
@@ -530,10 +526,15 @@ def main():
     args = usage()
     SID = args.sid
 
-    if args.mandant: 
-        MANDANT = args.mandant
+    config = {
+        'mandant': args.mandant if args.mandant else None,
+        'show_active_only': args.active_only,
+        'show_dialog_only': args.dialog_only,
+        'hide_passwd': args.hide_pwd
+    }
 
-    usr02_manager = USR02_manager()
+    usr02_manager = USR02_manager(config['mandant'])
+
     open_USR02(usr02_manager, args.usr02_file, args.se17)
 
     # Generate HASHCAT output
@@ -551,31 +552,6 @@ def main():
         for file in args.suim_file:
             usr02_manager.parse_suim(file)
 
-    show_active_only = True if args.active_only else False
-    show_dialog_only = True if args.dialog_only else False
-    hide_passwd = True if args.hide_pwd else False
-    usr02_manager.print_all(show_active_only, show_dialog_only, hide_passwd)
-    #obj = USR02_manager.get_user_by_bname("EXXMCO3")
-
-    
+    usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['hide_passwd'])
 
 main()
-"""
-# Fichier d'entrée (texte, CSV, TSV, etc.)
-input_file = "input.txt"
-
-# Fichier de sortie Excel
-output_file = "output.xlsx"
-
-# Lis le fichier texte (séparateur = virgule, adapte si besoin)
-df = pd.read_csv(input_file, sep=",", header=None)
-
-# Headers uniquement dans le fichier Excel
-headers = ["Nom", "Prénom", "Âge"]
-
-# Exporte en Excel (.xlsx)
-df.to_excel(output_file, index=False)
-
-print("Export terminé :", output_file)
-"""
-
