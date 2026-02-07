@@ -8,8 +8,13 @@ import argparse
 from datetime import datetime
 #import pandas as pd
 
+# CONST
 SEP=b"|"
 METADATA=b"-----"
+STANDARD_HEADER_LINES = 5
+SE17_HEADER_LINES = 18
+SE17_CHUNK_SIZE = 11
+SE17_SKIP_INDICES = (0, 20, 40, 45, 47, 49)
 DEFAULT_BCODE = "0000000000000000"
 DEFAULT_PASSCODE = "0000000000000000000000000000000000000000"
 DEFAULT_ISSHA = ""
@@ -41,8 +46,16 @@ class bcolors:
 
 
 def log(MSG):
-    sys.stderr.write(f"{bcolors.LIGHTRED}  {MSG}{bcolors.ENDC}\n")
+    sys.stderr.write(f"  {MSG}\n")
 
+def log_error(MSG):
+    log(f"{bcolors.LIGHTRED}{MSG}{bcolors.ENDC}")
+
+def log_info(MSG):
+    log(f"{bcolors.DARKGREY}{MSG}{bcolors.ENDC}")
+
+def log_success(MSG):
+    log(f"{bcolors.GREEN}{MSG}{bcolors.ENDC}")
 
 class USR02_manager:
     def __init__(self, mandant=None):
@@ -353,7 +366,7 @@ class USR02:
 
     def check_pwd_exists(self):
         if self.bcode == DEFAULT_BCODE and self.passcode == DEFAULT_PASSCODE and self.iSSHA == DEFAULT_ISSHA:
-            log(f"No hash identified in USR02 for {self.bname}")
+            log_info(f"No hash identified in USR02 for {self.bname}")
 
     def print_cracked_pwd(self):
         if self.cracked_iSSHA:
@@ -391,58 +404,71 @@ class USR02:
 
 
 def open_USR02(USR02_manager, USR02_file, SE17=False):
-    # USR02 VIA SE17
-    if SE17: 
-        use_mode_SE17(USR02_manager, USR02_file, SEP)
-    # USR02 OPENING TABLE
+    """Parse USR02 file according to the SE16 or SE17 mode"""
+    # USR02 with SE17
+    if SE17:
+        log_info(f"[i] Mode SE17 enabled for {USR02_file}")
+        use_mode_SE17(USR02_manager, USR02_file)
     else:
-        with open(USR02_file, "rb") as fd:
-            # Skip 5 first lines
-            for _ in range(5):
-                next(fd)
-            for line in fd:
-                row = line.strip()
-                if row[:5] != METADATA:
-                    data = row.split(SEP)
-                    parse_USR02(USR02_manager, data)
+        log_info(f"[i] Mode SE16 enabled for {USR02_file}")
+        parse_standard_format(USR02_manager, USR02_file)
+        
+
+def parse_standard_format(USR02_manager, USR02_file):
+    """SE16 Mode"""
+    with open(USR02_file, "rb") as fd:
+        # Skip header
+        for _ in range(STANDARD_HEADER_LINES):
+            next(fd)
+        for line in fd:
+            row = line.strip()
+            if row[:5] != METADATA:
+                data = row.split(SEP)
+                parse_USR02(USR02_manager, data)
                     
 
-def use_mode_SE17(USR02_manager, USR02_file, SEP):
+def use_mode_SE17(USR02_manager, USR02_file):
     completed_chunk = False
     with open(USR02_file, "rb") as fd:
         # Skip header
-        for _ in range(18):
+        for _ in range(SE17_HEADER_LINES):
             next(fd)
         for chunk, completed_chunk in read_chunks(fd, SEP):
-            if len(chunk) == 0:
+            if not chunk:
                 break
             if completed_chunk:
                 parse_USR02(USR02_manager, chunk)
     
 
 def read_chunks(fd, SEP):
+    """Enables to read the specific & painfull structure in SE17 mode"""
     while True:
         pattern = rb'\| |\|$'
         data = []
         chunk = b""
-        # Structure 11 lignes, 12 quand y a un HASH ISSHA
-        for _ in range(11):
+
+        # Each struct is made of 11 lines
+        for _ in range(SE17_CHUNK_SIZE):
             row = fd.readline().strip()
             if row[:5] != METADATA:
                 chunk += row + b" "
-            # Si y a un hash, on lit une ligne supplémentaire
+            # Except when there is a i-ssha hash, it is 12 lines
+            # So I do an additional fd.readline()
             if _ == 8 and len(row) > 8:
                 chunk += fd.readline().strip() + b" "
 
         chunk = re.split(pattern, chunk)
-            
+        
+        # Delete superflu data
         for i in range(len(chunk)):
-            if i not in (0, 20, 40, 45, 47, 49):
+            if i not in SE17_SKIP_INDICES:
                 data.append(chunk[i].strip())
 
         yield data, True
 
+
 def parse_USR02(USR02_manager, data):
+    """Create usr02 entries and add them to the manager"""
     entry = USR02()
     entry.sid = SID
     entry.bname = repr(data[entry.NF_bname].decode())[1:-1]
@@ -532,6 +558,7 @@ def main():
         'show_dialog_only': args.dialog_only,
         'hide_passwd': args.hide_pwd
     }
+
 
     usr02_manager = USR02_manager(config['mandant'])
 
