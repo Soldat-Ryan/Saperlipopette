@@ -1,10 +1,11 @@
 #/usr/bin/env python3
 
-import os
+
 import re
 import sys
 import attrs
 import argparse
+from pathlib import Path
 from datetime import datetime
 #import pandas as pd
 
@@ -20,6 +21,8 @@ DEFAULT_PASSCODE = "0000000000000000000000000000000000000000"
 DEFAULT_ISSHA = ""
 DEFAULT_DATE = "00.00.0000"
 SID = ""
+X_ISSHA_1024 = '{x-issha, 1024}'
+X_ISSHA_15000 = '{x-isSHA512, 15000}'
 
 
 class bcolors:
@@ -58,17 +61,16 @@ def log_success(MSG):
     log(f"{bcolors.GREEN}{MSG}[+] {bcolors.ENDC}")
 
 class USR02_manager:
-    def __init__(self, mandant=None):
+    def __init__(self, sid=None):
         self.entries = []
         self.bname_index = {}
         self.type_index = {}
-        self.iSSHA_index = {}
-        self.mandant = mandant
+        self.x_issha_index = {}
+
+        self.sid = sid
 
     def add_entry(self, usr02_obj):
         """Ajoute un objet USR02 et met à jour tous les index"""
-        if self.mandant:
-            usr02_obj.mandant = self.mandant
         index = len(self.entries)
         self.entries.append(usr02_obj)
         
@@ -83,10 +85,10 @@ class USR02_manager:
             self.type_index[usr02_obj.type] = index
 
         # Index par X-ISSHA
-        if usr02_obj.iSSHA:
-            if usr02_obj.iSSHA not in self.iSSHA_index:
-                self.iSSHA_index[usr02_obj.iSSHA] = []
-            self.iSSHA_index[usr02_obj.iSSHA] = index
+        if usr02_obj.x_issha:
+            if usr02_obj.x_issha not in self.x_issha_index:
+                self.x_issha_index[usr02_obj.x_issha] = []
+            self.x_issha_index[usr02_obj.x_issha] = index
 
         return index
 
@@ -101,7 +103,7 @@ class USR02_manager:
 
     def find_index_by_issha(self, issha):
         """Trouve l'index par ISSHA - O(1)"""
-        return self.iSSHA_index.get(issha, -1)
+        return self.x_issha_index.get(issha, -1)
 
     def get_user_by_issha(self, issha):
         """Récupère directement l'objet USR02 par ISSHA"""
@@ -153,35 +155,51 @@ class USR02_manager:
     def export_hash_format(self, cracking_tool):
         """Generate hash files for hashcat and/or john
         """
-        os.makedirs(SID, exist_ok=True)
-        # HASHCAT MODE
-        if cracking_tool == "HASHCAT":
-            with open(f"{SID}/{SID}-USR02-{cracking_tool}.bcode", "w") as fd:
-                for entry in self.entries:
-                    if entry.bcode != DEFAULT_BCODE:
-                        fd.write(f"{entry.bname}:{entry.bname}${entry.bcode}\n")
-            with open(f"{SID}/{SID}-USR02-{cracking_tool}.passcode", "w") as fd:
-                for entry in self.entries:
-                    if entry.passcode != DEFAULT_PASSCODE:
-                        fd.write(f"{entry.bname}:{entry.bname}${entry.passcode}\n")
-        # JOHN MODE
-        if cracking_tool == "JOHN":
-            with open(f"{SID}/{SID}-USR02-{cracking_tool}.bcode", "w") as fd:
-                for entry in self.entries:
-                    if entry.bcode != DEFAULT_BCODE:
-                        fd.write(f"{entry.bname}:{entry.bname:<40}${entry.bcode}\n")
-            with open(f"{SID}/{SID}-USR02-{cracking_tool}.passcode", "w") as fd:
-                for entry in self.entries:
-                    if entry.passcode != DEFAULT_PASSCODE:
-                        fd.write(f"{entry.bname}:{entry.bname:<40}${entry.passcode}\n")
+        # Create SID directory to put hash files in it
+        output_dir = Path(self.sid)
+        output_dir.mkdir(exist_ok=True)
 
-        # ISSHA
-        with open(f"{SID}/{SID}-USR02.issha", "w") as fd:
-            for entry in self.entries:
-                if len(entry.ISSHA) != 0:
-                    fd.write(f"{entry.BNAME}:{entry.ISSHA}\n")
+        # Configuration formats
+        formats = {
+            "HASHCAT": {
+                "bcode": "{bname}:{bname}${bcode}",
+                "passcode": "{bname}:{bname}${passcode}",
+            },
+            "JOHN": {
+                "bcode": "{bname}:{bname:<40}${bcode}",
+                "passcode": "{bname}:{bname:<40}${passcode}", 
+            },
+            "BOTH": {
+                "x-issha":"{bname}:{x_issha}"
+            }
+        }
+
+        output_hash = [
+            'bcode',
+            'passcode',
+            'x-issha_1024',
+            'x-issha_15000'
+        ]
+
+        for hash in output_hash:
+            if hash == 'bcode' or hash == 'passcode':
+                output_file = f"{SID}/{SID}-USR02-{cracking_tool}.{hash}"
+            else:
+                output_file = f"{SID}/{SID}-USR02.{hash}"
+
+            with open(output_file, "w") as fd:
+                for entry in self.entries:
+                    if (hash == 'bcode' and entry.bcode != DEFAULT_BCODE):
+                        fd.write(f'{formats[cracking_tool][hash].format(bname=entry.bname, bcode=entry.bcode)}\n')
+                    if (hash == 'passcode' and entry.passcode != DEFAULT_PASSCODE):
+                        fd.write(f'{formats[cracking_tool][hash].format(bname=entry.bname, passcode=entry.passcode)}\n')
+                    elif (hash == 'x-issha_1024') and X_ISSHA_1024 in entry.x_issha:
+                        fd.write(f'{formats["BOTH"]["x-issha"].format(bname=entry.bname, x_issha=entry.x_issha)}\n')
+                    elif (hash == 'x-issha_15000') and X_ISSHA_15000 in entry.x_issha:
+                        fd.write(f'{formats["BOTH"]["x-issha"].format(bname=entry.bname, x_issha=entry.x_issha)}\n')
 
         log_success("Hash files generated successfully")
+
     
     def parse_potfile(self, potfile):
         """Parse potfile
@@ -208,16 +226,16 @@ class USR02_manager:
                     if obj:
                         obj.cracked_passwords["passcode"] = password
                 # ISSHA
-                elif hash.find('{x-issha, 1024}') >= 0:
+                elif hash.find(X_ISSHA_1024) >= 0:
                     obj = self.get_user_by_issha(hash)
                     if obj:
                         obj.cracked_passwords["x-issha"] = password
-                        obj.hash_type = "{x-issha, 1024}"
-                elif hash.find('{x-isSHA512, 15000}') >= 0:
+                        obj.hash_type = X_ISSHA_1024
+                elif hash.find(X_ISSHA_15000) >= 0:
                     obj = self.get_user_by_issha(hash)
                     if obj:
                         obj.cracked_passwords["x-issha"] = password
-                        obj.hash_type = "{x-isSHA512, 15000}"
+                        obj.hash_type = X_ISSHA_1024
                 else:
                     log_error(f"Unknown SAP hash {hash}")
 
@@ -249,7 +267,7 @@ class USR02_manager:
 
         try:
             for mode in SUIM_MODES:
-                log_info(f'SUIM mode {mode["mode"]}')
+                log_info(f'Testing SUIM mode {mode["mode"]}')
                 ret = self.open_suim_files(SUIM_file, mode)
                 if ret:
                     break
@@ -296,7 +314,7 @@ class USR02:
             'type': 5,
             'bcode': 2,
             'passcode': 33,
-            'iSSHA': 42,
+            'x_issha': 42,
             'expired': 4,
             'login_attempts': 7,
             'locked': 8,
@@ -324,7 +342,7 @@ class USR02:
         self.type = ""
         self.bcode = DEFAULT_BCODE
         self.passcode = DEFAULT_PASSCODE
-        self.iSSHA = DEFAULT_ISSHA
+        self.x_issha = DEFAULT_ISSHA
 
         # States
         self.cracked_passwords = {
@@ -386,17 +404,17 @@ class USR02:
 
     def check_pwd_exists(self):
         """Check if no hash exists in USR02 for a user"""
-        if self.bcode == DEFAULT_BCODE and self.passcode == DEFAULT_PASSCODE and self.iSSHA == DEFAULT_ISSHA:
+        if self.bcode == DEFAULT_BCODE and self.passcode == DEFAULT_PASSCODE and self.x_issha == DEFAULT_ISSHA:
             log_info(f"No hash identified in USR02 for {self.bname}")
 
     def set_cracked_passwd(self):
-        """Priority: iSSHA > PASSCODE > BCODE"""
+        """Priority: x_issha > PASSCODE > BCODE"""
         if self.cracked_passwords["x-issha"]:
             self.password = self.cracked_passwords["x-issha"]
-        elif self.cracked_passwords["passcode"] and self.iSSHA == DEFAULT_ISSHA:
+        elif self.cracked_passwords["passcode"] and self.x_issha == DEFAULT_ISSHA:
             self.password = self.cracked_passwords["passcode"]
             self.hash_type = "PASSCODE"
-        elif self.cracked_passwords["bcode"] and self.passcode == DEFAULT_PASSCODE and self.iSSHA == DEFAULT_ISSHA:
+        elif self.cracked_passwords["bcode"] and self.passcode == DEFAULT_PASSCODE and self.x_issha == DEFAULT_ISSHA:
             self.password = self.cracked_passwords["bcode"]
             self.hash_type = "BCODE"
 
@@ -420,7 +438,7 @@ class USR02:
         print(self.type)
         print(self.bcode)
         print(self.passcode)
-        print(self.iSSHA)
+        print(self.x_issha)
         print(self.password)
         print(bcolors.ENDC)
 
@@ -497,7 +515,7 @@ def parse_USR02(USR02_manager, data):
     entry.bname = repr(data[entry.NF_bname].decode())[1:-1]
     entry.bcode = data[entry.NF_bcode].decode()
     entry.passcode = data[entry.NF_passcode].decode()
-    entry.iSSHA = data[entry.NF_iSSHA].decode()
+    entry.x_issha = data[entry.NF_x_issha].decode()
     entry.login_attempts = data[entry.NF_login_attempts].decode()
     entry.parse_mandant(data[entry.NF_mandant])
     entry.parse_type(data[entry.NF_type])
@@ -526,17 +544,17 @@ def validate_args(args, parser):
         errors.append("Mandant error format, expected 000-999")
 
     ## USR02 file exists
-    if args.usr02_file and not(os.path.exists(args.usr02_file)):
+    if args.usr02_file and not(Path(args.usr02_file).is_file()):
         errors.append("USR02 file does not exist")
 
     ## Potfile exists
-    if args.potfile and not(os.path.exists(args.potfile)):
+    if args.potfile and not(Path(args.potfile).is_file()):
         errors.append(f"{args.potfile} Potfile does not exist")
 
     ## SUIM FILES EXIST
     if args.suim_file:
         for file in args.suim_file:
-            if not(os.path.exists(file)):
+            if not(Path(file).is_file()):
                 errors.append(f"SUIM {file} does not exist")
     
     if errors:
@@ -577,6 +595,7 @@ def main():
     SID = args.sid
 
     config = {
+        'sid': SID,
         'mandant': args.mandant if args.mandant else None,
         'show_active_only': args.active_only,
         'show_dialog_only': args.dialog_only,
@@ -584,17 +603,17 @@ def main():
     }
 
 
-    usr02_manager = USR02_manager(config['mandant'])
+    usr02_manager = USR02_manager(config['sid'])
 
     open_USR02(usr02_manager, args.usr02_file, args.se17)
 
     # Generate HASHCAT output
     if args.hashcat_output:
-        usr02_manager.generate_hash_output("HASHCAT")
+        usr02_manager.export_hash_format("HASHCAT")
 
     # Generate JOHN output
     if args.john_output:
-        usr02_manager.generate_hash_output("JOHN")
+        usr02_manager.export_hash_format("JOHN")
 
     if args.potfile:
         usr02_manager.parse_potfile(args.potfile)
