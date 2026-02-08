@@ -404,36 +404,105 @@ class USR02_manager:
         ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
         return ansi_escape.sub('', text)
 
+
     def export_to_excel(self):
         """Export to excel file"""
         output_file=f'USR02-export.xlsx'
-        log_info(f'Starting to export results into {output_file}...')
+        log_info("Preparing data to export...")
         data = []
         for entry in self.entries:
             row = {
                 'SID': self.sid,
                 'BNAME': entry.bname,
-                'MANDANT': entry.mandant,
+                'MANDANT': str(entry.mandant),
                 'TYPE': self.clean_colors(entry.type),
                 'PASSWORD': entry.password,
                 'CRACKED HASH TYPE': entry.hash_type,
+                'LOCKED': self.clean_colors(entry.locked),
+                'EXPIRED': self.clean_colors(entry.expired),
+                'LOGIN ATTEMPTS': self.clean_colors(entry.login_attempts),
+                'TCODE': ', '.join(entry.tcode) if len(entry.tcode) > 0 else '',
                 'BCODE HASH': entry.bcode,
                 'BCODE VALUE': entry.cracked_passwords['bcode'] if entry.cracked_passwords['bcode'] else '',
                 'PASSCODE HASH': entry.passcode,
                 'PASSCODE VALUE': entry.cracked_passwords['passcode'] if entry.cracked_passwords['passcode'] else '',
                 'X-ISSHA HASH': entry.x_issha,
-                'X-ISSHA VALUE': entry.cracked_passwords['x-issha'] if entry.cracked_passwords['x-issha'] else '',
-                'LOCKED': self.clean_colors(entry.locked),
-                'EXPIRED': self.clean_colors(entry.expired),
-                'LOGIN ATTEMPTS': self.clean_colors(entry.login_attempts),
-                'TCODE': entry.tcode if len(entry.tcode) > 0 else ''
+                'X-ISSHA VALUE': entry.cracked_passwords['x-issha'] if entry.cracked_passwords['x-issha'] else ''
             }
             data.append(row)
 
         df = pd.DataFrame(data)
-        df.to_excel(output_file, index=False, sheet_name=f'{SID}-USR02')
+        
+        mode = 'a' if Path(output_file).is_file() else 'w'
+        writer_kwargs = {
+            'engine': 'openpyxl',
+            'mode': mode
+        }
+        # Le mode 'w' n'accepte pas l'option if_sheet_exists
+        if mode == 'a':
+            writer_kwargs['if_sheet_exists'] = 'replace'
 
-        log_success(f'Sucessfully exported data to {output_file}')
+        log_info(f'Starting to export results into {output_file}...')
+
+        with pd.ExcelWriter(output_file, **writer_kwargs) as writer:
+            sheet_name = f'{self.sid}-USR02'
+
+            log_info(f'Creating sheet: {sheet_name}')
+            df.to_excel(writer, sheet_name=sheet_name, index=False)
+
+            worksheet = writer.sheets[sheet_name]
+
+            # Formatage basique avec openpyxl
+            from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+
+            # Style header
+            header_font = Font(bold=True, color='FFFFFF')
+            header_fill = PatternFill(start_color='00205B', end_color='00205B', fill_type='solid')
+            header_alignment = Alignment(horizontal='center', vertical='center')
+
+            # Style contenu
+            center_alignment = Alignment(horizontal='center', vertical='center')
+            gray_fill = PatternFill(start_color='F5F5F5', end_color='F5F5F5', fill_type='solid')
+
+            # Appliquer le style aux headers
+            for col_num in range(1, len(df.columns) + 1):
+                cell = worksheet.cell(row=1, column=col_num)
+                cell.font = header_font
+                cell.fill = header_fill
+                cell.alignment = header_alignment
+
+            # Largeurs des colonnes
+            column_widths = {
+                'A': 8,   # SID
+                'B': 15,  # BNAME  
+                'C': 10,  # MANDANT
+                'D': 15,  # TYPE
+                'E': 15,  # PASSWORD
+                'F': 20,  # CRACKED HASH TYPE
+                'G': 15,  # LOCKED
+                'H': 12,  # EXPIRED
+                'I': 20,  # LOGIN ATTEMPTS
+                'J': 40,  # TCODE
+                'K': 22,  # BCODE HASH
+                'L': 20,  # BCODE VALUE
+                'M': 45,  # PASSCODE HASH
+                'N': 20,  # PASSCODE VALUE
+                'O': 60,  # X-ISSHA HASH
+                'P': 20,  # X-ISSHA VALUE
+            }
+            
+            for col_letter, width in column_widths.items():
+                worksheet.column_dimensions[col_letter].width = width
+
+            # Centrer tout le contenu et rayures zebra
+            for row_num, row in enumerate(worksheet.iter_rows(min_row=2), 2):
+                for cell in row:
+                    cell.alignment = center_alignment
+                    # Rayures zebra (lignes paires en gris)
+                    if row_num % 2 == 0:
+                        cell.fill = gray_fill
+
+        log_success(f'Successfully exported data to {output_file}')
 
 
 class USR02:
