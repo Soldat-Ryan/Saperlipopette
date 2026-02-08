@@ -17,7 +17,7 @@ Features :
 - pandas==3.0.0
 
 ## Installation
-```sh
+```bash
 git clone https://git.xmco.fr/jcouppey/saperlipopette.git
 cd saperlipopette
 pip install -r requirements.txt
@@ -51,7 +51,7 @@ optional arguments:
 
 
 ## Utilisation
-```bash
+```
 # Analyse simple d'un dump USR02 exporté avec SE16
 # ⚠️ Mandant requis au format SE16
 python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310
