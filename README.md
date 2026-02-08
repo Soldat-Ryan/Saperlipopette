@@ -1,6 +1,7 @@
 # Saperlipopette
 
-Permet de parser une table USR02 exportée via SE16, SE16N ou SE17.</br>
+Permet de parser une table USR02 exportée via SE16, SE16N ou SE17.
+
 ⚠️ Seul le mode d'export "FICHIER NON CONVERTI" est pris en charge (faut pas abuser non plus)
 
 Features :
