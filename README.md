@@ -1,13 +1,13 @@
 # Saperlipopette
 
-Permet de parser une table USR02 exportée via SE16, SE16N ou SE17.
+Permet de parser une table USR02 exportée via SE16, SE16N ou SE17.</br>
 ⚠️ Seul le mode d'export "FICHIER NON CONVERTI" est pris en charge (faut pas abuser non plus)
 
 Features :
 - Génération de fichier de hash pour hashcat ou john
 - Analyse d'un potfile pour associer les mots de passe cassés aux comptes dans USR02
 - Export des mots de passes cassés BCODE, PASSCODE ou I-SSHA pour les réutiliser comme wordlist
-- Analyse les extraits
+- Analyse les autorisations à partir des exports SUIM
 - Génération d'un rapport détaillé sur chaque utilisateur, statut du compte, mot de passe cassé ou non, etc.
 
 ![](./output.png)
@@ -24,7 +24,7 @@ pip install -r requirements.txt
 ```
 
 ## Help
-```sh
+```
 usage: saperlipopette.py [-h] --sid SID [--mandant MANDANT] --usr02-file USR02_FILE [--se17] [--suim_file SUIM_FILE] [--hashcat-output] [--john-output] [--potfile POTFILE] [--pwned-only] [--active-only]
                          [--dialog-only] [--hide-pwd] [--export-hash-wordlist] [--export-output]
 
@@ -51,7 +51,7 @@ optional arguments:
 
 
 ## Utilisation
-```sh
+```bash
 # Analyse simple d'un dump USR02 exporté avec SE16
 # ⚠️ Mandant requis au format SE16
 python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310
