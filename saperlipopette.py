@@ -10,7 +10,8 @@ from datetime import datetime
 #import pandas as pd
 
 # CONST
-SEP=b"|"
+SID = ""
+SEPARATOR=b"|"
 METADATA=b"-----"
 STANDARD_HEADER_LINES = 5
 SE17_HEADER_LINES = 18
@@ -20,7 +21,6 @@ DEFAULT_BCODE = "0000000000000000"
 DEFAULT_PASSCODE = "0000000000000000000000000000000000000000"
 DEFAULT_ISSHA = ""
 DEFAULT_DATE = "00.00.0000"
-SID = ""
 X_ISSHA_1024 = '{x-issha, 1024}'
 X_ISSHA_15000 = '{x-isSHA512, 15000}'
 BCODE_LEN = 16
@@ -33,23 +33,15 @@ class bcolors:
     BLACK = '\033[30m'
     RED = '\033[31m'
     GREEN = '\033[32m'
-    ORANGE = '\033[33m'
     BLUE = '\033[34m'
-    PURPLE = '\033[35m'
     CYAN = '\033[36m'
-    LIGHTGREY = '\033[37m'
     DARKGREY = '\033[90m'
     LIGHTRED = '\033[91m'
     LIGHTGREEN = '\033[92m'
     YELLOW = '\033[93m'
     LIGHTBLUE = '\033[94m'
-    ROSE = '\033[95m'
     LIGHTCYAN = '\033[96m'
     ENDC = '\033[0m'
-    BOLD = '\033[1m'
-    UNDERLINE = '\033[4m'
-    # print(bcolors.RED)
-    # print(bcolors.ENDC)
 
 
 def log(MSG):
@@ -123,37 +115,56 @@ class USR02_manager:
         """Nombre total d'entrées"""
         return len(self.entries)
 
-    def print_all(self, active=False, dialog=False, hide_pwd=False):
+
+    def filter_entries(self, active_only=False, dialog_only=False, pwned_only=False):
+        """Filter entries according criterias"""
+        def matches_criteria(entry):
+            # Filtre active
+            if active_only:
+                is_active = ("EXPIRED" not in entry.expired) and ("UNLOCKED" in entry.locked)
+                if not is_active:
+                    return False
+            
+            # Filtre dialog
+            if dialog_only:
+                is_dialog = "Dial" in entry.type
+                if not is_dialog:
+                    return False
+
+            if pwned_only:
+                is_pwned = len(entry.hash_type) > 0
+                if not is_pwned:
+                    return False
+            
+            return True
+
+        return [entry for entry in self.entries if matches_criteria(entry)]
+
+
+    def print_all(self, active=False, dialog=False, pwned=False, hide_pwd=False):
         """Affiche tout """
+        filtered_entries = self.filter_entries(active, dialog, pwned)
+        count_cracked_pwd = 0
+
         header = f"| --- | {'-----------------':18} | {'----------':10} | {'-------------':13} | {'----------------':<18} | {'-------------------':<20} | {'--------':9} | {'----------':10} | {'--------------':10} | {'-----------------------------------------':40}"
-        count = 0
         print()
         print(f"| {'SID':3} | {'BNAME':18} | {'MANDANT':10} | {'TYPE':13} | {'PASSWORD':<18} | {'CRACKED HASH TYPE':<20} | {'LOCKED':9} | {'EXPIRED':10} | {'LOGIN ATTEMPTS':10} | {'TCODE':40}")
         print(header)
-        for entry in self.entries:
-            count += 1
+      
+        for entry in filtered_entries:
             if hide_pwd:
                 entry.hide = True
 
-            # TO FIX LATER
-            #   
-            if active:
-                if ("ACTIVE" in entry.expired ) and ("UNLOCKED" in entry.locked):
-                    if dialog:
-                        if ("Dial" in entry.type):
-                            entry.print_attr()
-                    else:
-                        entry.print_attr()
-            else:
-                if dialog:
-                    if ("Dial" in entry.type):
-                        entry.print_attr()
-                    else:
-                        entry.print_attr()
-                else:
-                    entry.print_attr()
+            if len(entry.hash_type) > 0:
+                count_cracked_pwd += 1
+            
+            entry.print_attr()
+
         print(header)
         print()
+
+        log_success(f'{len(filtered_entries)} entries displayed out of {len(self.entries)}')
+        log_success(f'{count_cracked_pwd} users with cracked passwords out of {len(filtered_entries)}')
 
 
     def export_hash_format(self, cracking_tool):
@@ -299,7 +310,7 @@ class USR02_manager:
                 for line in fd:
                     row = line.strip()
                     if row[:5] != METADATA:
-                        username = row.split(SEP)[1].decode().replace(" ", "")
+                        username = row.split(SEPARATOR)[1].decode().replace(" ", "")
                         obj = self.get_user_by_bname(username)
                         if obj:
                             obj.tcode.append(tcode)
@@ -377,7 +388,7 @@ class USR02:
 
     def is_locked(self, locked, date):
         """Check if the account is locked"""
-        if locked:
+        if int(locked) != 0:
             self.locked = f"{bcolors.RED}LOCKED{bcolors.ENDC}"
             self.date_locked = date
         else:
@@ -423,7 +434,9 @@ class USR02:
 
     def print_attr(self):
         if self.hide and len(self.hash_type) > 0:
-            self.password[2:] = '************'
+            self.password = list(self.password)
+            self.password[3:] = '************'
+            self.password = "".join(self.password)
 
         self.output = f"| {self.sid:3} | {self.bname:18} | {self.mandant:<10} | " \
                     + f"{self.type:22} | {self.password:<18} | {self.hash_type:<20} | " \
@@ -465,7 +478,7 @@ def parse_standard_format(USR02_manager, USR02_file):
         for line in fd:
             row = line.strip()
             if row[:5] != METADATA:
-                data = row.split(SEP)
+                data = row.split(SEPARATOR)
                 parse_USR02(USR02_manager, data)
                     
 
@@ -476,14 +489,14 @@ def use_mode_SE17(USR02_manager, USR02_file):
         # Skip header
         for _ in range(SE17_HEADER_LINES):
             next(fd)
-        for chunk, completed_chunk in read_chunks(fd, SEP):
+        for chunk, completed_chunk in read_chunks(fd, SEPARATOR):
             if not chunk:
                 break
             if completed_chunk:
                 parse_USR02(USR02_manager, chunk)
     
 
-def read_chunks(fd, SEP):
+def read_chunks(fd, SEPARATOR):
     """Enables to read the specific & painfull structure in SE17 mode"""
     while True:
         pattern = rb'\| |\|$'
@@ -582,6 +595,7 @@ def usage():
     parser.add_argument('--suim_file', action='append', help='Give suim file[s] (unconverted format)')
     parser.add_argument('--active-only', action='store_true', help='Show only active users (not expired or locked)')
     parser.add_argument('--dialog-only', action='store_true', help='Show Dialog users only')
+    parser.add_argument('--pwned-only', action='store_true', help='Show compromised users only')
     parser.add_argument('--hide-pwd', action='store_true', help='Hide passwords')
 
     args = parser.parse_args()
@@ -601,6 +615,7 @@ def main():
         'mandant': args.mandant if args.mandant else None,
         'show_active_only': args.active_only,
         'show_dialog_only': args.dialog_only,
+        'show_pwned_only': args.pwned_only,
         'hide_passwd': args.hide_pwd
     }
 
@@ -618,12 +633,12 @@ def main():
 
     if args.potfile:
         usr02_manager.parse_potfile(args.potfile)
-        #usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['hide_passwd'])
+        usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['show_pwned_only'], config['hide_passwd'])
 
     if args.suim_file:
         for file in args.suim_file:
             usr02_manager.test_suim_modes(file)
-        usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['hide_passwd'])
+        usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['show_pwned_only'], config['hide_passwd'])
 
     
 
