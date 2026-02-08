@@ -7,7 +7,7 @@ import attrs
 import argparse
 from pathlib import Path
 from datetime import datetime
-#import pandas as pd
+import pandas as pd
 
 # CONST
 SID = ""
@@ -62,7 +62,6 @@ class USR02_manager:
         self.bname_index = {}
         self.type_index = {}
         self.x_issha_index = {}
-
         self.sid = sid
 
     def add_entry(self, usr02_obj):
@@ -114,88 +113,6 @@ class USR02_manager:
     def count(self):
         """Nombre total d'entrées"""
         return len(self.entries)
-
-
-    def get_stats_pwd_type(self, entry):
-        """Stats on bcode, passcode and x-iSSHA"""
-        count = {
-            'bcode': 0,
-            'passcode': 0,
-            'x-issha': 0
-        }
-
-        if entry.cracked_passwords['bcode']:
-            count['bcode'] += 1
-        if entry.cracked_passwords['passcode']:
-            count['passcode'] += 1
-        if entry.cracked_passwords['x-issha']:
-            count['x-issha'] += 1
-        
-        return count
-
-
-    def filter_entries(self, active_only=False, dialog_only=False, pwned_only=False):
-        """Filter entries according criterias"""
-        def matches_criteria(entry):
-            # Filtre active
-            if active_only:
-                is_active = ("EXPIRED" not in entry.expired) and ("UNLOCKED" in entry.locked)
-                if not is_active:
-                    return False
-            
-            # Filtre dialog
-            if dialog_only:
-                is_dialog = "Dial" in entry.type
-                if not is_dialog:
-                    return False
-
-            if pwned_only:
-                is_pwned = len(entry.hash_type) > 0
-                if not is_pwned:
-                    return False
-            
-            return True
-
-        return [entry for entry in self.entries if matches_criteria(entry)]
-
-
-    def print_all(self, active=False, dialog=False, pwned=False, hide_pwd=False):
-        """Affiche tout """
-        filtered_entries = self.filter_entries(active, dialog, pwned)
-        count_cracked_pwd = 0
-        count = {
-            'bcode': 0,
-            'passcode': 0,
-            'x-issha': 0
-        }
-
-        header = f"| --- | {'-----------------':18} | {'----------':10} | {'-------------':13} | {'----------------':<18} | {'-------------------':<20} | {'--------':9} | {'----------':10} | {'--------------':10} | {'-----------------------------------------':40}"
-        print()
-        print(f"| {'SID':3} | {'BNAME':18} | {'MANDANT':10} | {'TYPE':13} | {'PASSWORD':<18} | {'CRACKED HASH TYPE':<20} | {'LOCKED':9} | {'EXPIRED':10} | {'LOGIN ATTEMPTS':10} | {'TCODE':40}")
-        print(header)
-      
-        for entry in filtered_entries:
-            if hide_pwd:
-                entry.hide = True
-
-            if len(entry.hash_type) > 0:
-                count_cracked_pwd += 1
-            
-            stats = self.get_stats_pwd_type(entry)
-            for key in count:
-                count[key] += stats[key]
-
-            entry.print_attr()
-
-        print(header)
-        print()
-
-        log_success(f'{len(filtered_entries)} entries displayed out of {len(self.entries)}')
-        log_success(f'{count_cracked_pwd} users with cracked passwords out of {len(filtered_entries)}')
-        
-        for key in count:
-            log_success(f'- {count[key]} {key.upper()} cracked')
-
 
     def export_hash_format(self, cracking_tool):
         """Generate hash files for hashcat and/or john"""
@@ -372,6 +289,152 @@ class USR02_manager:
         except:
             return False
 
+    def get_total_pwd(self):
+        """Total pwd"""
+
+        all = {
+            'bcode': 0,
+            'passcode': 0,
+            'x-issha': 0
+        }
+
+        count = {
+            'bcode': 0,
+            'passcode': 0,
+            'x-issha': 0
+        }
+        
+        for entry in self.entries:
+            if entry.bcode != DEFAULT_BCODE:
+                all['bcode'] += 1
+            if entry.passcode != DEFAULT_PASSCODE:
+                all['passcode'] += 1
+            if entry.x_issha != DEFAULT_ISSHA:
+                all['x-issha'] += 1
+
+        return all
+
+
+    def get_stats_pwd_type(self, entry):
+        """Stats on bcode, passcode and x-iSSHA"""
+        count = {
+            'bcode': 0,
+            'passcode': 0,
+            'x-issha': 0
+        }
+
+        if entry.cracked_passwords['bcode']:
+            count['bcode'] += 1
+        if entry.cracked_passwords['passcode']:
+            count['passcode'] += 1
+        if entry.cracked_passwords['x-issha']:
+            count['x-issha'] += 1
+        
+        return count
+
+
+    def filter_entries(self, active_only=False, dialog_only=False, pwned_only=False):
+        """Filter entries according criterias"""
+        def matches_criteria(entry):
+            # Filtre active
+            if active_only:
+                is_active = ("EXPIRED" not in entry.expired) and ("UNLOCKED" in entry.locked)
+                if not is_active:
+                    return False
+            
+            # Filtre dialog
+            if dialog_only:
+                is_dialog = "Dial" in entry.type
+                if not is_dialog:
+                    return False
+
+            if pwned_only:
+                is_pwned = len(entry.hash_type) > 0
+                if not is_pwned:
+                    return False
+            
+            return True
+
+        return [entry for entry in self.entries if matches_criteria(entry)]
+
+
+    def print_all(self, active=False, dialog=False, pwned=False, hide_pwd=False):
+        """Affiche tout """
+
+        filtered_entries = self.filter_entries(active, dialog, pwned)
+        all = self.get_total_pwd()
+        count_cracked_pwd = 0
+        count = {
+            'bcode': 0,
+            'passcode': 0,
+            'x-issha': 0
+        }
+
+        header_line = f" | {'---':3} | {'-----------------':18} | {'----------':10} | {'-------------':13} | {'----------------':<18} | {'-------------------':<20} | {'-------------':13} | {'----------':10} | {'--------------':10} | {'--------------------------------------------':45}"
+        header = f" | {'SID':3} | {'BNAME':18} | {'MANDANT':10} | {'TYPE':13} | {'PASSWORD':<18} | {'CRACKED HASH TYPE':<20} | {'LOCKED':13} | {'EXPIRED':10} | {'LOGIN ATTEMPTS':10} | {'TCODE':45}"
+        print()
+        print(header)
+        print(header_line)
+      
+        for entry in filtered_entries:
+            if hide_pwd:
+                entry.hide = True
+
+            if len(entry.hash_type) > 0:
+                count_cracked_pwd += 1
+            
+            stats = self.get_stats_pwd_type(entry)
+            for key in count:
+                count[key] += stats[key]
+
+            entry.print_attr()
+
+        print(header_line)
+        print()
+
+        print(f"{bcolors.GREEN}  ===== STATS ===== {bcolors.ENDC}")
+        log_success(f'{len(filtered_entries)} entries displayed out of {len(self.entries)}')
+        log_success(f'{count_cracked_pwd} users with cracked passwords out of {len(filtered_entries)}')
+        
+        for key in count:
+            log_success(f'- {count[key]} {key.upper()} cracked out of {all[key]}')
+
+
+    def clean_colors(self, text):
+        ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
+        return ansi_escape.sub('', text)
+
+    def export_to_excel(self):
+        """Export to excel file"""
+        output_file=f'USR02-export.xlsx'
+        log_info(f'Starting to export results into {output_file}...')
+        data = []
+        for entry in self.entries:
+            row = {
+                'SID': self.sid,
+                'BNAME': entry.bname,
+                'MANDANT': entry.mandant,
+                'TYPE': self.clean_colors(entry.type),
+                'PASSWORD': entry.password,
+                'CRACKED HASH TYPE': entry.hash_type,
+                'BCODE HASH': entry.bcode,
+                'BCODE VALUE': entry.cracked_passwords['bcode'] if entry.cracked_passwords['bcode'] else '',
+                'PASSCODE HASH': entry.passcode,
+                'PASSCODE VALUE': entry.cracked_passwords['passcode'] if entry.cracked_passwords['passcode'] else '',
+                'X-ISSHA HASH': entry.x_issha,
+                'X-ISSHA VALUE': entry.cracked_passwords['x-issha'] if entry.cracked_passwords['x-issha'] else '',
+                'LOCKED': self.clean_colors(entry.locked),
+                'EXPIRED': self.clean_colors(entry.expired),
+                'LOGIN ATTEMPTS': self.clean_colors(entry.login_attempts),
+                'TCODE': entry.tcode if len(entry.tcode) > 0 else ''
+            }
+            data.append(row)
+
+        df = pd.DataFrame(data)
+        df.to_excel(output_file, index=False, sheet_name=f'{SID}-USR02')
+
+        log_success(f'Sucessfully exported data to {output_file}')
+
 
 class USR02:
     # CONST of the class USR02
@@ -434,16 +497,20 @@ class USR02:
 
     def parse_type(self, type):
         """Parse account type"""
-        # Take the first letter of the account type (A, B, C, L, S)
         type = type.decode().replace(" ","")[0]
         if type in self.USER_TYPES:
             label, color = self.USER_TYPES[type]
             self.type = f"{color}{label}{bcolors.ENDC}"
 
     def is_locked(self, locked, date):
-        """Check if the account is locked"""
+        """Check if the account is locked
+        0 : unlocked
+        32 : locked by the central admin of the ACU (no idea what it is)
+        64 : locked by the admin
+        128 : locked due to too many login attempts error
+        """
         if int(locked) != 0:
-            self.locked = f"{bcolors.RED}LOCKED{bcolors.ENDC}"
+            self.locked = f"{bcolors.RED}LOCKED ({locked}){bcolors.ENDC}"
             self.date_locked = date
         else:
             self.locked = f"{bcolors.GREEN}UNLOCKED{bcolors.ENDC}"
@@ -463,14 +530,14 @@ class USR02:
                 self.expired = f"{bcolors.YELLOW}{expired}{bcolors.ENDC}"
             
     def is_login_attempts(self, attempts):
-        """Parse login attempts"""
+        """Parse login attempts field"""
         if int(attempts) > 0:
             self.login_attempts = f"{bcolors.RED}{attempts}{bcolors.ENDC}"
         else:
             self.login_attempts = f"{bcolors.GREEN}{attempts}{bcolors.ENDC}"
 
     def check_pwd_exists(self):
-        """Check if no hash exists in USR02 for a user"""
+        """Print if no hash exists in USR02 for a user"""
         if self.bcode == DEFAULT_BCODE and self.passcode == DEFAULT_PASSCODE and self.x_issha == DEFAULT_ISSHA:
             log_info(f"No hash identified in USR02 for {self.bname}")
 
@@ -487,18 +554,20 @@ class USR02:
 
 
     def print_attr(self):
+        """Print nice output"""
         if self.hide and len(self.hash_type) > 0:
             self.password = list(self.password)
             self.password[3:] = '************'
             self.password = "".join(self.password)
 
-        self.output = f"| {self.sid:3} | {self.bname:18} | {self.mandant:<10} | " \
+        self.output = f" | {self.sid:3} | {self.bname:18} | {self.mandant:<10} | " \
                     + f"{self.type:22} | {self.password:<18} | {self.hash_type:<20} | " \
-                    + f"{self.locked:18} | {self.expired:19} | {self.login_attempts:23} | {', '.join(self.tcode):40} |"
+                    + f"{self.locked:22} | {self.expired:19} | {self.login_attempts:23} | {', '.join(self.tcode):45} |"
         print(self.output)
 
 
     def printAttributes(self):
+        """Print all attributes (useful for debug)"""
         print()
         print(bcolors.BLUE)
         print(self.sid)
@@ -578,7 +647,7 @@ def read_chunks(fd, SEPARATOR):
 
 
 def parse_USR02(USR02_manager, data):
-    """Create usr02 entries and add them to the manager"""
+    """Parse usr02 entries and add them to the manager"""
     entry = USR02()
     entry.sid = SID
     entry.bname = repr(data[entry.NF_bname].decode())[1:-1]
@@ -660,6 +729,7 @@ def usage():
     parser.add_argument('--dialog-only', action='store_true', help='Show Dialog users only')
     parser.add_argument('--hide-pwd', action='store_true', help='Hide passwords')
     parser.add_argument('--export-hash-wordlist', action='store_true', help='Export hash wordlist')
+    parser.add_argument('--export-output', action='store_true', help='Export data to an excel file')
 
     args = parser.parse_args()
     validate_args(args, parser)
@@ -668,7 +738,7 @@ def usage():
 
 
 def main():
-    print()
+    """Main program"""
     global SID
     args = usage()
     SID = args.sid
@@ -679,7 +749,7 @@ def main():
         'show_active_only': args.active_only,
         'show_dialog_only': args.dialog_only,
         'show_pwned_only': args.pwned_only,
-        'hide_passwd': args.hide_pwd
+        'hide_passwd': args.hide_pwd,
     }
 
     usr02_manager = USR02_manager(config['sid'])
@@ -696,7 +766,6 @@ def main():
 
     if args.potfile:
         usr02_manager.parse_potfile(args.potfile)
-        usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['show_pwned_only'], config['hide_passwd'])
 
     if args.export_hash_wordlist:
         usr02_manager.export_hash_wordlist()
@@ -704,8 +773,12 @@ def main():
     if args.suim_file:
         for file in args.suim_file:
             usr02_manager.test_suim_modes(file)
-        usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['show_pwned_only'], config['hide_passwd'])
 
-    
+    if args.export_output:
+        usr02_manager.export_to_excel()
+        sys.exit(0)
+
+    usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['show_pwned_only'], config['hide_passwd'])    
 
 main()
+
