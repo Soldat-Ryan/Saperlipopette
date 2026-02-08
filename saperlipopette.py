@@ -23,6 +23,10 @@ DEFAULT_DATE = "00.00.0000"
 SID = ""
 X_ISSHA_1024 = '{x-issha, 1024}'
 X_ISSHA_15000 = '{x-isSHA512, 15000}'
+BCODE_LEN = 16
+PASSCODE_LEN = 40
+X_ISSHA_1024_LEN = 59
+X_ISSHA_15000_LEN = 147
 
 
 class bcolors:
@@ -58,7 +62,7 @@ def log_info(MSG):
     log(f"{bcolors.DARKGREY}[i] {MSG}{bcolors.ENDC}")
 
 def log_success(MSG):
-    log(f"{bcolors.GREEN}{MSG}[+] {bcolors.ENDC}")
+    log(f"{bcolors.GREEN}[+] {MSG} {bcolors.ENDC}")
 
 class USR02_manager:
     def __init__(self, sid=None):
@@ -153,8 +157,7 @@ class USR02_manager:
 
 
     def export_hash_format(self, cracking_tool):
-        """Generate hash files for hashcat and/or john
-        """
+        """Generate hash files for hashcat and/or john"""
         # Create SID directory to put hash files in it
         output_dir = Path(self.sid)
         output_dir.mkdir(exist_ok=True)
@@ -198,12 +201,11 @@ class USR02_manager:
                     elif (hash == 'x-issha_15000') and X_ISSHA_15000 in entry.x_issha:
                         fd.write(f'{formats["BOTH"]["x-issha"].format(bname=entry.bname, x_issha=entry.x_issha)}\n')
 
-        log_success("Hash files generated successfully")
+        log_success(f"Hash files generated successfully in {SID} directory")
+              
 
-    
     def parse_potfile(self, potfile):
-        """Parse potfile
-        """
+        """Parse potfile"""
         with open(potfile, "r") as fd:
             for row in fd.readlines():
                 try:
@@ -214,24 +216,24 @@ class USR02_manager:
                     sys.exit(1)
 
                 # Testing for BCODE
-                if hash.find('$') >= 0 and len(hash.split('$')[1]) == 16:
+                if hash.find('$') >= 0 and len(hash.split('$')[1]) == BCODE_LEN:
                     username = hash.split('$')[0]
                     obj = self.get_user_by_bname(username)
                     if obj:
                         obj.cracked_passwords["bcode"] = password
                 # Testing for PASSCODE
-                elif hash.find('$') >= 0 and len(hash.split('$')[1]) == 40:
+                elif hash.find('$') >= 0 and len(hash.split('$')[1]) == PASSCODE_LEN:
                     username = hash.split('$')[0]
                     obj = self.get_user_by_bname(username)
                     if obj:
                         obj.cracked_passwords["passcode"] = password
                 # ISSHA
-                elif hash.find(X_ISSHA_1024) >= 0:
+                elif hash.find(X_ISSHA_1024) >= 0 and len(hash) == X_ISSHA_1024_LEN:
                     obj = self.get_user_by_issha(hash)
                     if obj:
                         obj.cracked_passwords["x-issha"] = password
                         obj.hash_type = X_ISSHA_1024
-                elif hash.find(X_ISSHA_15000) >= 0:
+                elif hash.find(X_ISSHA_15000) >= 0 and len(hash) == X_ISSHA_15000_LEN:
                     obj = self.get_user_by_issha(hash)
                     if obj:
                         obj.cracked_passwords["x-issha"] = password
@@ -268,7 +270,7 @@ class USR02_manager:
         try:
             for mode in SUIM_MODES:
                 log_info(f'Testing SUIM mode {mode["mode"]}')
-                ret = self.open_suim_files(SUIM_file, mode)
+                ret = self.open_suim_file(SUIM_file, mode)
                 if ret:
                     break
             if not(ret):
@@ -279,7 +281,8 @@ class USR02_manager:
             log_error(f'Error reading SUIM with mode {mode["mode"]}')
 
 
-    def open_suim_files(self, SUIM_file, mode):
+    def open_suim_file(self, SUIM_file, mode):
+        """Parse SUIM file"""
         try:
             with open(SUIM_file, "rb") as fd:
                 for _ in range (mode["header_skip"]):
@@ -303,7 +306,6 @@ class USR02_manager:
                 return True
         except:
             return False
-
 
 
 class USR02:
@@ -602,7 +604,6 @@ def main():
         'hide_passwd': args.hide_pwd
     }
 
-
     usr02_manager = USR02_manager(config['sid'])
 
     open_USR02(usr02_manager, args.usr02_file, args.se17)
@@ -617,11 +618,13 @@ def main():
 
     if args.potfile:
         usr02_manager.parse_potfile(args.potfile)
+        #usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['hide_passwd'])
 
     if args.suim_file:
         for file in args.suim_file:
             usr02_manager.test_suim_modes(file)
+        usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['hide_passwd'])
 
-    usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['hide_passwd'])
+    
 
 main()
