@@ -3,7 +3,6 @@
 
 import re
 import sys
-import attrs
 import argparse
 from pathlib import Path
 from datetime import datetime
