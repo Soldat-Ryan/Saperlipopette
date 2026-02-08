@@ -116,6 +116,24 @@ class USR02_manager:
         return len(self.entries)
 
 
+    def get_stats_pwd_type(self, entry):
+        """Stats on bcode, passcode and x-iSSHA"""
+        count = {
+            'bcode': 0,
+            'passcode': 0,
+            'x-issha': 0
+        }
+
+        if entry.cracked_passwords['bcode']:
+            count['bcode'] += 1
+        if entry.cracked_passwords['passcode']:
+            count['passcode'] += 1
+        if entry.cracked_passwords['x-issha']:
+            count['x-issha'] += 1
+        
+        return count
+
+
     def filter_entries(self, active_only=False, dialog_only=False, pwned_only=False):
         """Filter entries according criterias"""
         def matches_criteria(entry):
@@ -145,6 +163,11 @@ class USR02_manager:
         """Affiche tout """
         filtered_entries = self.filter_entries(active, dialog, pwned)
         count_cracked_pwd = 0
+        count = {
+            'bcode': 0,
+            'passcode': 0,
+            'x-issha': 0
+        }
 
         header = f"| --- | {'-----------------':18} | {'----------':10} | {'-------------':13} | {'----------------':<18} | {'-------------------':<20} | {'--------':9} | {'----------':10} | {'--------------':10} | {'-----------------------------------------':40}"
         print()
@@ -158,6 +181,10 @@ class USR02_manager:
             if len(entry.hash_type) > 0:
                 count_cracked_pwd += 1
             
+            stats = self.get_stats_pwd_type(entry)
+            for key in count:
+                count[key] += stats[key]
+
             entry.print_attr()
 
         print(header)
@@ -165,6 +192,9 @@ class USR02_manager:
 
         log_success(f'{len(filtered_entries)} entries displayed out of {len(self.entries)}')
         log_success(f'{count_cracked_pwd} users with cracked passwords out of {len(filtered_entries)}')
+        
+        for key in count:
+            log_success(f'- {count[key]} {key.upper()} cracked')
 
 
     def export_hash_format(self, cracking_tool):
@@ -226,27 +256,28 @@ class USR02_manager:
                     log_error("Error when reading potfile hash, expected format: 'HASH:PASSWORD'")
                     sys.exit(1)
 
-                # Testing for BCODE
-                if hash.find('$') >= 0 and len(hash.split('$')[1]) == BCODE_LEN:
-                    username = hash.split('$')[0]
-                    obj = self.get_user_by_bname(username)
-                    if obj:
-                        obj.cracked_passwords["bcode"] = password
-                # Testing for PASSCODE
-                elif hash.find('$') >= 0 and len(hash.split('$')[1]) == PASSCODE_LEN:
-                    username = hash.split('$')[0]
-                    obj = self.get_user_by_bname(username)
-                    if obj:
-                        obj.cracked_passwords["passcode"] = password
+                if hash.find('$') >= 0:
+                    username, hash = hash.split('$')
+                    # Testing for BCODE
+                    if len(hash) == BCODE_LEN:
+                        obj = self.get_user_by_bname(username)
+                        if obj and obj.bcode == hash:
+                            obj.cracked_passwords["bcode"] = password
+                    # Testing for PASSCODE
+                    if len(hash) == PASSCODE_LEN:
+                        obj = self.get_user_by_bname(username)
+                        if obj and obj.passcode == hash:
+                            obj.cracked_passwords["passcode"] = password
+    
                 # ISSHA
                 elif hash.find(X_ISSHA_1024) >= 0 and len(hash) == X_ISSHA_1024_LEN:
                     obj = self.get_user_by_issha(hash)
-                    if obj:
+                    if obj and obj.x_issha == hash:
                         obj.cracked_passwords["x-issha"] = password
                         obj.hash_type = X_ISSHA_1024
                 elif hash.find(X_ISSHA_15000) >= 0 and len(hash) == X_ISSHA_15000_LEN:
                     obj = self.get_user_by_issha(hash)
-                    if obj:
+                    if obj and obj.x_issha == hash:
                         obj.cracked_passwords["x-issha"] = password
                         obj.hash_type = X_ISSHA_1024
                 else:
@@ -254,6 +285,29 @@ class USR02_manager:
 
                 if obj:
                     obj.set_cracked_passwd()
+
+
+    def export_hash_wordlist(self):
+        """Export wordlist bcode, passcode, x-issha"""
+        output_dir = Path(self.sid)
+        output_dir.mkdir(exist_ok=True)
+
+        fd_bcode = open(f"{self.sid}/wordlist.bcode", "w")
+        fd_passcode = open(f"{self.sid}/wordlist.passcode", "w")
+        fd_x_issha = open(f"{self.sid}/wordlist.x_issha", "w")
+
+        for entry in self.entries:
+            if entry.cracked_passwords['bcode']:
+                fd_bcode.write(f"{entry.bname}:{entry.cracked_passwords['bcode']}\n")
+            if entry.cracked_passwords['passcode']:
+                fd_passcode.write(f"{entry.bname}:{entry.cracked_passwords['passcode']}\n")
+            if entry.cracked_passwords['x-issha']:
+                fd_x_issha.write(f"{entry.bname}:{entry.cracked_passwords['x-issha']}\n")
+
+        fd_bcode.close()
+        fd_passcode.close()
+        fd_x_issha.close()
+
 
     def test_suim_modes(self, SUIM_file):
         """3 SUIM format differents to test..."""
@@ -572,6 +626,14 @@ def validate_args(args, parser):
             if not(Path(file).is_file()):
                 errors.append(f"SUIM {file} does not exist")
     
+    ## pwned-only without potfile provided
+    if args.pwned_only and not(args.potfile):
+        errors.append("--pwned-only requires to provide a potfile")
+
+    ## hash wordlist without potfile provided
+    if args.export_hash_wordlist and not(args.potfile):
+        errors.append("--export-hash-wordlist requires to provide a potfile")
+
     if errors:
         print()
         for error in errors:
@@ -589,14 +651,15 @@ def usage():
     parser.add_argument('--mandant', type=int, help='Mandant (000-999) required except with se17 import mode')
     parser.add_argument('--usr02-file', required=True, help='USR02 file exported via SE16,SE16N (unconverted format)')
     parser.add_argument('--se17', action="store_true", help='USR02 Table exported via SE17 (unconverted format)')
-    parser.add_argument('--hashcat-output', action="store_true", help='Generate hash output for hashcat: <SID>-USR02-HASHCAT.<TYPE>')
-    parser.add_argument('--john-output', action="store_true", help='GEnerate hash output for john the ripper: <SID>-USR02-JOHN.<TYPE>')
-    parser.add_argument('--potfile', help='Give potfile to identify compromised users')
     parser.add_argument('--suim_file', action='append', help='Give suim file[s] (unconverted format)')
+    parser.add_argument('--hashcat-output', action="store_true", help='Export hash output for hashcat: <SID>-USR02-HASHCAT.<TYPE>')
+    parser.add_argument('--john-output', action="store_true", help='Export hash output for john the ripper: <SID>-USR02-JOHN.<TYPE>')
+    parser.add_argument('--potfile', help='Give potfile to identify compromised users')
+    parser.add_argument('--pwned-only', action='store_true', help='Show compromised users only')
     parser.add_argument('--active-only', action='store_true', help='Show only active users (not expired or locked)')
     parser.add_argument('--dialog-only', action='store_true', help='Show Dialog users only')
-    parser.add_argument('--pwned-only', action='store_true', help='Show compromised users only')
     parser.add_argument('--hide-pwd', action='store_true', help='Hide passwords')
+    parser.add_argument('--export-hash-wordlist', action='store_true', help='Export hash wordlist')
 
     args = parser.parse_args()
     validate_args(args, parser)
@@ -634,6 +697,9 @@ def main():
     if args.potfile:
         usr02_manager.parse_potfile(args.potfile)
         usr02_manager.print_all(config['show_active_only'], config['show_dialog_only'], config['show_pwned_only'], config['hide_passwd'])
+
+    if args.export_hash_wordlist:
+        usr02_manager.export_hash_wordlist()
 
     if args.suim_file:
         for file in args.suim_file:
