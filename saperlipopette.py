@@ -29,7 +29,7 @@ X_ISSHA_15000_LEN = 147
 
 
 class bcolors:
-    BLACK = '\033[30m'
+    BOLD = '\033[1m'
     RED = '\033[31m'
     GREEN = '\033[32m'
     BLUE = '\033[34m'
@@ -45,6 +45,9 @@ class bcolors:
 
 def log(MSG):
     sys.stderr.write(f"  {MSG}\n")
+
+def log_header(MSG):
+    sys.stderr.write(f"{bcolors.BOLD}  ======== {MSG} ======== {bcolors.ENDC}\n")
 
 def log_error(MSG):
     log(f"{bcolors.LIGHTRED}[!] {MSG}{bcolors.ENDC}")
@@ -214,11 +217,14 @@ class USR02_manager:
 
         for entry in self.entries:
             if entry.cracked_passwords['bcode']:
-                fd_bcode.write(f"{entry.bname}:{entry.cracked_passwords['bcode']}\n")
+                #fd_bcode.write(f"{entry.bname}:{entry.cracked_passwords['bcode']}\n")
+                fd_bcode.write(f"{entry.cracked_passwords['bcode']}\n")
             if entry.cracked_passwords['passcode']:
-                fd_passcode.write(f"{entry.bname}:{entry.cracked_passwords['passcode']}\n")
+                #fd_passcode.write(f"{entry.bname}:{entry.cracked_passwords['passcode']}\n")
+                fd_passcode.write(f"{entry.cracked_passwords['passcode']}\n")
             if entry.cracked_passwords['x-issha']:
-                fd_x_issha.write(f"{entry.bname}:{entry.cracked_passwords['x-issha']}\n")
+                #fd_x_issha.write(f"{entry.bname}:{entry.cracked_passwords['x-issha']}\n")
+                fd_x_issha.write(f"{entry.cracked_passwords['x-issha']}\n")
 
         fd_bcode.close()
         fd_passcode.close()
@@ -391,7 +397,7 @@ class USR02_manager:
         print(header_line)
         print()
 
-        print(f"{bcolors.GREEN}  ===== STATS ===== {bcolors.ENDC}")
+        log_header("STATS")
         log_success(f'{len(filtered_entries)} entries displayed out of {len(self.entries)}')
         log_success(f'{count_cracked_pwd} users with cracked passwords out of {len(filtered_entries)}')
         
@@ -516,7 +522,8 @@ class USR02:
             'expired': 4,
             'login_attempts': 7,
             'locked': 8,
-            'date_locked': 41
+            'date_locked': 41,
+            'mdp_initial': 40
         }
 
     USER_TYPES = {
@@ -527,10 +534,11 @@ class USR02:
         'S': ('Service', bcolors.YELLOW)
     }
 
-    def __init__(self):
+    def __init__(self, mode):
         # Field positions
+        shift_pos = 2 if mode == "SE16" else 0
         for field, pos in self.FIELD_POSITIONS.items():
-            setattr(self, f'NF_{field}', pos)
+            setattr(self, f'NF_{field}', pos + shift_pos)
 
         # Values
         self.status = ""
@@ -557,6 +565,7 @@ class USR02:
         self.date_locked = ""
         self.tcode = []
         self.hide = False
+        self.mdp_initial = ""
 
     def parse_mandant(self, mandt):
         """Parse mandant"""
@@ -684,7 +693,7 @@ def use_mode_SE17(USR02_manager, USR02_file):
             if not chunk:
                 break
             if completed_chunk:
-                parse_USR02(USR02_manager, chunk)
+                parse_USR02(USR02_manager, chunk, mode="SE17")
     
 
 def read_chunks(fd, SEPARATOR):
@@ -714,20 +723,21 @@ def read_chunks(fd, SEPARATOR):
         yield data, True
 
 
-def parse_USR02(USR02_manager, data):
+def parse_USR02(USR02_manager, data, mode="SE16"):
     """Parse usr02 entries and add them to the manager"""
-    entry = USR02()
+    entry = USR02(mode)
     entry.sid = SID
-    entry.bname = repr(data[entry.NF_bname].decode())[1:-1]
-    entry.bcode = data[entry.NF_bcode].decode()
-    entry.passcode = data[entry.NF_passcode].decode()
-    entry.x_issha = data[entry.NF_x_issha].decode()
+    entry.bname = repr(data[entry.NF_bname].decode())[1:-1].strip()
+    entry.bcode = data[entry.NF_bcode].decode().strip()
+    entry.passcode = data[entry.NF_passcode].decode().strip()
+    entry.x_issha = data[entry.NF_x_issha].decode().strip()
     entry.login_attempts = data[entry.NF_login_attempts].decode()
-    entry.parse_mandant(data[entry.NF_mandant])
-    entry.parse_type(data[entry.NF_type])
-    entry.is_expired(data[entry.NF_expired].decode())
-    entry.is_locked(data[entry.NF_locked].decode(), data[entry.NF_date_locked].decode())
-    entry.is_login_attempts(data[entry.NF_login_attempts].decode())
+    entry.mdp_initial = str(data[entry.NF_mdp_initial].decode()).strip()
+    entry.parse_mandant(data[entry.NF_mandant].strip())
+    entry.parse_type(data[entry.NF_type].strip())
+    entry.is_expired(data[entry.NF_expired].decode().strip())
+    entry.is_locked(data[entry.NF_locked].decode().strip(), data[entry.NF_date_locked].decode())
+    entry.is_login_attempts(data[entry.NF_login_attempts].decode().strip())
     entry.check_pwd_exists()
     USR02_manager.add_entry(entry)
 
