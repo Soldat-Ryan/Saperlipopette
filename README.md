@@ -4,6 +4,8 @@ Permet de parser une table USR02 exportée via SE16, SE16N ou SE17.
 
 ⚠️ Seul le mode d'export "FICHIER NON CONVERTI" est pris en charge (faut pas abuser non plus)
 
+Soit via l'export proposé directement par la transaction, soit via Système > Liste > Sauvegarder > Fichier local (non converti)
+
 Features :
 - Génération de fichier de hash pour hashcat ou john
 - Analyse d'un potfile pour associer les mots de passe cassés aux comptes dans USR02
