@@ -432,7 +432,14 @@ class USR02_manager:
                 'PASSCODE HASH': entry.passcode,
                 'PASSCODE VALUE': entry.cracked_passwords['passcode'] if entry.cracked_passwords['passcode'] else '',
                 'X-ISSHA HASH': entry.x_issha,
-                'X-ISSHA VALUE': entry.cracked_passwords['x-issha'] if entry.cracked_passwords['x-issha'] else ''
+                'X-ISSHA VALUE': entry.cracked_passwords['x-issha'] if entry.cracked_passwords['x-issha'] else '',
+                'LAST CONNECTION': entry.last_conn,
+                'MDP INITIAL': entry.mdp_initial,
+                'MDP STATUS': entry.mdp_status,
+                'MDP HISTORY': entry.mdp_history,
+                'START VALIDITY': entry.start_validity
+
+
             }
             data.append(row)
 
@@ -494,6 +501,12 @@ class USR02_manager:
                 'N': 20,  # PASSCODE VALUE
                 'O': 60,  # X-ISSHA HASH
                 'P': 20,  # X-ISSHA VALUE
+                'Q': 17,  # LAST CONNECTION
+                'R': 12,  # MDP INITIAL
+                'S': 12,  # MDP STATUS
+                'T': 15,  # MDP HISTORY
+                'U': 15,  # START VALIDITY
+                
             }
             
             for col_letter, width in column_widths.items():
@@ -514,16 +527,20 @@ class USR02:
     # CONST of the class USR02
     FIELD_POSITIONS = {
             'mandant': 0,
-            'bname': 1, 
-            'type': 5,
+            'bname': 1,
             'bcode': 2,
-            'passcode': 33,
-            'x_issha': 42,
             'expired': 4,
+            'type': 5,
+            'start_validity': 3,
             'login_attempts': 7,
             'locked': 8,
+            'last_conn': 12,
+            'passcode': 33,
+            'mdp_status': 35,
+            'mdp_history': 37,
+            'mdp_initial': 40,
             'date_locked': 41,
-            'mdp_initial': 40
+            'x_issha': 42,
         }
 
     USER_TYPES = {
@@ -536,6 +553,7 @@ class USR02:
 
     def __init__(self, mode):
         # Field positions
+        ## Si c'est via SE16 on a 2 champs vides au début du fichier
         shift_pos = 2 if mode == "SE16" else 0
         for field, pos in self.FIELD_POSITIONS.items():
             setattr(self, f'NF_{field}', pos + shift_pos)
@@ -566,6 +584,10 @@ class USR02:
         self.tcode = []
         self.hide = False
         self.mdp_initial = ""
+        self.mdp_history = ""
+        self.mdp_status = ""
+        self.start_validity = ""
+        self.last_conn = ""
 
     def parse_mandant(self, mandt):
         """Parse mandant"""
@@ -578,6 +600,11 @@ class USR02:
         if type in self.USER_TYPES:
             label, color = self.USER_TYPES[type]
             self.type = f"{color}{label}{bcolors.ENDC}"
+
+    def convert_to_date(self, date_sap):
+        if date_sap != DEFAULT_DATE:
+            return datetime.strptime(date_sap, "%d.%m.%Y").date()
+        return ''
 
     def is_locked(self, locked, date):
         """Check if the account is locked
@@ -628,7 +655,6 @@ class USR02:
         elif self.cracked_passwords["bcode"] and self.passcode == DEFAULT_PASSCODE and self.x_issha == DEFAULT_ISSHA:
             self.password = self.cracked_passwords["bcode"]
             self.hash_type = "BCODE"
-
 
     def print_attr(self):
         """Print nice output"""
@@ -733,6 +759,10 @@ def parse_USR02(USR02_manager, data, mode="SE16"):
     entry.x_issha = data[entry.NF_x_issha].decode().strip()
     entry.login_attempts = data[entry.NF_login_attempts].decode()
     entry.mdp_initial = str(data[entry.NF_mdp_initial].decode()).strip()
+    entry.last_conn = entry.convert_to_date(str(data[entry.NF_last_conn].decode()).strip())
+    entry.mdp_history = str(data[entry.NF_mdp_history].decode()).strip()
+    entry.mdp_status = str(data[entry.NF_mdp_status].decode()).strip()
+    entry.start_validity= entry.convert_to_date(str(data[entry.NF_start_validity].decode()).strip())
     entry.parse_mandant(data[entry.NF_mandant].strip())
     entry.parse_type(data[entry.NF_type].strip())
     entry.is_expired(data[entry.NF_expired].decode().strip())

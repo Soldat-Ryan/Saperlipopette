@@ -91,4 +91,52 @@ python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 3
 python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --potfile [POTFILE] --suim [SUIM_FILE_1] --suim [SUIM_FILE_2] --suim [SUIM_FILE_3] --export-output
 ```
 
+## Rapport EXCEL
+- Crée un fichier USR02-export.xlsx
+- Crée une feuille {SID}-USR02
+- Si on a plusieurs environnements ça crée une nouvelle feuille sans écraser le fichier excel.
+
+## Colonnes USR02 - valeurs possibles
+### Mdp est initial
+- 0 : indéterminé
+- 1 : vrai 
+- 2 : faux
+
+### Statut blocage
+- 0   : non bloqué
+- 32  : bloqué par l'admin central de l'ACU 
+- 64  : bloqué par l'admin 
+- 128 : bloqué apres connexion erronée
+- Si plusieurs blocages, la zone contient la somme des valeurs
+
+### Statut du mot de passe
+- 254: 'Le mdp ne peut pas être modifié',
+- 255: 'Impossible de modifier le mdp',
+- 0: 'Le mdp peut être modifié',
+- 1: 'Le mdp est initial et doit être modiifé',
+- 2: 'Le mdp est expiré et doit être modifié',
+- 3: 'Mdp doit être modifié en raison de règles plus strictes'
+
+## TODO
+- Prendre en charge un export USR02 généré directement via hdbsql sur un serveur
+- Ajouter des exports d'exemples (ceux de RM ?)
+
+## Cas spéciaux
+Sans aucun filtre, si mes stats affichent : 
+- 37 users with cracked passwords out of 24985
+  - 33 BCODE cracked out of 100
+  - 32 PASSCODE cracked out of 127
+  - 5 X-ISSHA cracked out of 24855
+
+Mais qu'avec --pwned-only, ça affiche : 
+- 37 users with cracked passwords out of 37
+  - 29 BCODE cracked out of 100
+  - 32 PASSCODE cracked out of 127
+  - 5 X-ISSHA cracked out of 24855
+
+Cela signifie qu'il y a 4 BCODES supplémentaires qui ont été cassés sur les 24985 mais qui ne correspondent pas au mot de passe de l'utilisateur car son PASSCODE ou son x-iSSHA n'ont pas été cassés.
+
+
+
+
 
