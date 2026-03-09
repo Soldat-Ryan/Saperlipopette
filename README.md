@@ -104,6 +104,15 @@ python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 3
 - 1 : vrai 
 - 2 : faux
 
+ENV BCODE	PASSCODE	X-ISSHA 1024	X-ISSHA 15000	TOTAL
+ABC	477	472	751	0	769
+DEF	100	127	24855	0	24985
+GHI	75	75	186	138	326
+JKL	0	0	182	0	182
+MNO	0	0	594	0	594
+PQR	504	504	325	0	829
+STU	35	31	1415	0	1438
+
 ### Statut blocage
 - 0   : non bloqué
 - 32  : bloqué par l'admin central de l'ACU 
@@ -122,6 +131,14 @@ python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 3
 ## TODO
 - Prendre en charge un export USR02 généré directement via hdbsql sur un serveur
 - Ajouter des exports d'exemples (ceux de RM ?)
+- Préciser le type d'export à utiliser pour SUIM
+- Sort -u le fichier de wordlist de hash
+- Sortir un export username:password global ?
+- Mettre le format BCODE et PASSCODE en texte et pas en numérique
+- Gérer le mandant via USR02 ou via l'argument
+- Mettre le hash qu'il faut casser pour avoir le mdp
+- Différencier le x-issha 1024 du x-issha 15000 dans les stats final
+- Dire peut etre le nb de comptes qui ont un mdp final BCODE / PASSCODE ?
 
 ## Cas spéciaux
 ### Exemples d'interprétation
@@ -141,7 +158,4 @@ Cela signifie qu'il y a 4 BCODES supplémentaires qui ont été cassés sur les 
 
 ### Cas où le compte ne fonctionne pas mais n'est ni expiré, ni bloqué
 TODO (hint: passwd policy)
-
-
-
 

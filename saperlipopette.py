@@ -13,6 +13,8 @@ SID = ""
 SEPARATOR=b"|"
 METADATA=b"-----"
 STANDARD_HEADER_LINES = 5
+CSV_HEADER_LINES = 5
+CSV_SEPARATOR = ";"
 SE17_HEADER_LINES = 18
 SE17_CHUNK_SIZE = 11
 SE17_SKIP_INDICES = (0, 20, 40, 45, 47, 49)
@@ -553,8 +555,11 @@ class USR02:
 
     def __init__(self, mode):
         # Field positions
-        ## Si c'est via SE16 on a 2 champs vides au début du fichier
+        ## If SE16 mode selected, there are 2 empty fields at the beginning
+        ## So we have to move the position for 2 steps
+        ## ⚠️ peut etre gérer le positionnement du BNAME ?
         shift_pos = 2 if mode == "SE16" else 0
+        shift_pos = -1 if mode == "CSV" else 0
         for field, pos in self.FIELD_POSITIONS.items():
             setattr(self, f'NF_{field}', pos + shift_pos)
 
@@ -602,9 +607,13 @@ class USR02:
             self.type = f"{color}{label}{bcolors.ENDC}"
 
     def convert_to_date(self, date_sap):
-        if date_sap != DEFAULT_DATE:
-            return datetime.strptime(date_sap, "%d.%m.%Y").date()
-        return ''
+        res = ""
+        if date_sap not in (DEFAULT_DATE, ""):
+            try:
+                res = datetime.strptime(date_sap, "%d/%m/%Y").date()
+            except:
+                res = datetime.strptime(date_sap, "%d.%m.%Y").date()
+        return res
 
     def is_locked(self, locked, date):
         """Check if the account is locked
@@ -625,7 +634,10 @@ class USR02:
             self.expired = f"{bcolors.GREEN}ACTIVE{bcolors.ENDC}"
 
         else:
-            target_date = datetime.strptime(expired, "%d.%m.%Y").date()
+            try:
+                target_date = datetime.strptime(expired, "%d.%m.%Y").date()
+            except:
+                target_date = datetime.strptime(expired, "%d/%m/%Y").date()
             current_date = datetime.now().date()
 
             if current_date >= target_date:
@@ -684,12 +696,15 @@ class USR02:
         print(bcolors.ENDC)
 
 
-def open_USR02(USR02_manager, USR02_file, SE17=False):
+def open_USR02(USR02_manager, USR02_file, mode="Standard"):
     """Parse USR02 file according to the SE16 or SE17 mode"""
     # USR02 with SE17
-    if SE17:
+    if mode == "SE17":
         log_info(f"Mode SE17 enabled for {USR02_file}")
         use_mode_SE17(USR02_manager, USR02_file)
+    elif mode == "CSV":
+        log_info(f"Mode CSV enabled for {USR02_file}")
+        use_mode_CSV(USR02_manager, USR02_file)
     else:
         log_info(f"Mode SE16 enabled for {USR02_file}")
         parse_standard_format(USR02_manager, USR02_file)
@@ -720,7 +735,19 @@ def use_mode_SE17(USR02_manager, USR02_file):
                 break
             if completed_chunk:
                 parse_USR02(USR02_manager, chunk, mode="SE17")
-    
+
+
+def use_mode_CSV(USR02_manager, USR02_file):
+    """CSV Mode | comma delimited"""
+    with open(USR02_file, "rb") as fd:
+        # Skip header
+        for _ in range(CSV_HEADER_LINES):
+            next(fd)
+        for line in fd:
+            row = line.strip()
+            data = row.split(b";")
+            parse_USR02(USR02_manager, data, mode="CSV")
+
 
 def read_chunks(fd, SEPARATOR):
     """Enables to read the specific & painfull structure in SE17 mode"""
@@ -782,11 +809,11 @@ def validate_args(args, parser):
 
     # Mandant
     ## Mandant required except for se17
-    if (not(args.se17) and not(args.mandant)):
+    if (not(args.mode == "se17") and not(args.mandant)):
         errors.append("Mandant required")
 
     ## Mandant format
-    elif not(args.se17) and args.mandant > 999:
+    elif not(args.mode == "se17") and args.mandant > 999:
         errors.append("Mandant error format, expected 000-999")
 
     ## USR02 file exists
@@ -826,8 +853,8 @@ def usage():
 
     parser.add_argument('--sid', required=True, help='SID')
     parser.add_argument('--mandant', type=int, help='Mandant (000-999) required except with se17 import mode')
-    parser.add_argument('--usr02-file', required=True, help='USR02 file exported via SE16,SE16N (unconverted format)')
-    parser.add_argument('--se17', action="store_true", help='USR02 Table exported via SE17 (unconverted format)')
+    parser.add_argument('--usr02-file', required=True, help='USR02 file exported via SE16,SE17,CSV (unconverted format)')
+    parser.add_argument('--mode', required=True, help='USR02 export mode [SE16, SE17 (unconverted format), CSV (separator ;)]')
     parser.add_argument('--suim_file', action='append', help='Give suim file[s] (unconverted format)')
     parser.add_argument('--hashcat-output', action="store_true", help='Export hash output for hashcat: <SID>-USR02-HASHCAT.<TYPE>')
     parser.add_argument('--john-output', action="store_true", help='Export hash output for john the ripper: <SID>-USR02-JOHN.<TYPE>')
@@ -853,6 +880,7 @@ def main():
 
     config = {
         'sid': SID,
+        'mode': args.mode,
         'mandant': args.mandant if args.mandant else None,
         'show_active_only': args.active_only,
         'show_dialog_only': args.dialog_only,
@@ -862,7 +890,7 @@ def main():
 
     usr02_manager = USR02_manager(config['sid'])
 
-    open_USR02(usr02_manager, args.usr02_file, args.se17)
+    open_USR02(usr02_manager, args.usr02_file, config['mode'])
 
     # Generate HASHCAT output
     if args.hashcat_output:
