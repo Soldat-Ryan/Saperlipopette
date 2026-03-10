@@ -28,16 +28,16 @@ pip install -r requirements.txt
 
 ## Help
 ```
-usage: saperlipopette.py [-h] --sid SID [--mandant MANDANT] --usr02-file USR02_FILE [--se17] [--suim_file SUIM_FILE] [--hashcat-output] [--john-output] [--potfile POTFILE] [--pwned-only] [--active-only]
+usage: saperlipopette.py [-h] --sid SID [--mandant MANDANT] --usr02-file USR02_FILE --mode MODE [--suim_file SUIM_FILE] [--hashcat-output] [--john-output] [--potfile POTFILE] [--pwned-only] [--active-only]
                          [--dialog-only] [--hide-pwd] [--export-hash-wordlist] [--export-output]
 
-optional arguments:
+options:
   -h, --help            show this help message and exit
   --sid SID             SID
   --mandant MANDANT     Mandant (000-999) required except with se17 import mode
   --usr02-file USR02_FILE
-                        USR02 file exported via SE16,SE16N (unconverted format)
-  --se17                USR02 Table exported via SE17 (unconverted format)
+                        USR02 file exported via SE16,SE17,CSV (unconverted format)
+  --mode MODE           USR02 export mode [SE16, SE17 (unconverted format), CSV (separator ;)]
   --suim_file SUIM_FILE
                         Give suim file[s] (unconverted format)
   --hashcat-output      Export hash output for hashcat: <SID>-USR02-HASHCAT.<TYPE>
@@ -57,40 +57,40 @@ optional arguments:
 ```bash
 # Analyse simple d'un dump USR02 exporté avec SE16
 # ⚠️ Mandant requis au format SE16
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --mode se16
 
 # Analyse simple d'un dump USR02 exporté avec SE17
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE17-USR02.txt --se17
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE17-USR02.txt --mode se17
 
 # Export avec formatage Hashcat et John
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --hashcat-output --john-output
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --hashcat-output --john-output
 
 # Analyse en utilisant un potfile
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --potfile [POTFILE]
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE]
 
 # Générer une wordlist par type de hash pour les réutiliser dans John et Hashcat
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --potfile [POTFILE] --export-hash-wordlist
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --export-hash-wordlist
 
 # Afficher uniquement les utilisateurs compromis
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --potfile [POTFILE] --pwned-only
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --pwned-only
 
 # Afficher uniquement les utilisateurs actifs compromis de type Dialog
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --potfile [POTFILE] --pwned-only --active-only --dialog-only
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --pwned-only --active-only --dialog-only
 
 # Afficher uniquement les utilisateurs actifs (non bloqués et non expirés)
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --active-only
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --active-only
 
 # Afficher uniquement les utilisateurs type Dialog
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --dialog-only
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --dialog-only
 
 # Afficher les utilisateurs en cachant les mots de passes
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --hide-pwd
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --hide-pwd
 
 # Extraire les utilisateurs autorisés à exécuter une transaction via un export SUIM
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --potfile [POTFILE] --suim [SUIM_FILE_1] --suim [SUIM_FILE_2] --suim [SUIM_FILE_3]
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --suim [SUIM_FILE_1] --suim [SUIM_FILE_2] --suim [SUIM_FILE_3]
 
 # Générer un rapport excel complet
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --potfile [POTFILE] --suim [SUIM_FILE_1] --suim [SUIM_FILE_2] --suim [SUIM_FILE_3] --export-output
+python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --suim [SUIM_FILE_1] --suim [SUIM_FILE_2] --suim [SUIM_FILE_3] --export-output
 ```
 
 ## Rapport EXCEL
@@ -137,7 +137,6 @@ STU	35	31	1415	0	1438
 - Mettre le format BCODE et PASSCODE en texte et pas en numérique
 - Gérer le mandant via USR02 ou via l'argument
 - Mettre le hash qu'il faut casser pour avoir le mdp
-- Différencier le x-issha 1024 du x-issha 15000 dans les stats final
 - Dire peut etre le nb de comptes qui ont un mdp final BCODE / PASSCODE ?
 
 ## Cas spéciaux

@@ -192,15 +192,17 @@ class USR02_manager:
     
                 # ISSHA
                 elif hash.find(X_ISSHA_1024) >= 0 and len(hash) == X_ISSHA_1024_LEN:
+                    log_info(f"X_ISSHA_1024 FOUND")
                     obj = self.get_user_by_issha(hash)
                     if obj and obj.x_issha == hash:
                         obj.cracked_passwords["x-issha"] = password
                         obj.hash_type = X_ISSHA_1024
                 elif hash.find(X_ISSHA_15000) >= 0 and len(hash) == X_ISSHA_15000_LEN:
+                    log_info(f"X_ISSHA_15000 FOUND")
                     obj = self.get_user_by_issha(hash)
                     if obj and obj.x_issha == hash:
                         obj.cracked_passwords["x-issha"] = password
-                        obj.hash_type = X_ISSHA_1024
+                        obj.hash_type = X_ISSHA_15000
                 else:
                     log_error(f"Unknown SAP hash {hash}")
 
@@ -302,13 +304,15 @@ class USR02_manager:
         all = {
             'bcode': 0,
             'passcode': 0,
-            'x-issha': 0
+            'x-issha_1024': 0,
+            'x-issha_15000': 0
         }
 
         count = {
             'bcode': 0,
             'passcode': 0,
-            'x-issha': 0
+            'x-issha_1024': 0,
+            'x-issha_15000': 0
         }
         
         for entry in self.entries:
@@ -316,8 +320,10 @@ class USR02_manager:
                 all['bcode'] += 1
             if entry.passcode != DEFAULT_PASSCODE:
                 all['passcode'] += 1
-            if entry.x_issha != DEFAULT_ISSHA:
-                all['x-issha'] += 1
+            if entry.x_issha != DEFAULT_ISSHA and X_ISSHA_1024 in entry.x_issha:
+                all['x-issha_1024'] += 1
+            elif entry.x_issha != DEFAULT_ISSHA and X_ISSHA_15000 in entry.x_issha:
+                all['x-issha_15000'] += 1
 
         return all
 
@@ -327,15 +333,18 @@ class USR02_manager:
         count = {
             'bcode': 0,
             'passcode': 0,
-            'x-issha': 0
+            'x-issha_1024': 0,
+            'x-issha_15000': 0
         }
 
         if entry.cracked_passwords['bcode']:
             count['bcode'] += 1
         if entry.cracked_passwords['passcode']:
             count['passcode'] += 1
-        if entry.cracked_passwords['x-issha']:
-            count['x-issha'] += 1
+        if entry.cracked_passwords['x-issha'] and X_ISSHA_1024 in entry.x_issha:
+            count['x-issha_1024'] += 1
+        elif entry.cracked_passwords['x-issha'] and X_ISSHA_15000 in entry.x_issha:
+            count['x-issha_15000'] += 1
         
         return count
 
@@ -343,18 +352,19 @@ class USR02_manager:
     def filter_entries(self, active_only=False, dialog_only=False, pwned_only=False):
         """Filter entries according criterias"""
         def matches_criteria(entry):
-            # Filtre active
+            # active filter
             if active_only:
                 is_active = ("EXPIRED" not in entry.expired) and ("UNLOCKED" in entry.locked)
                 if not is_active:
                     return False
             
-            # Filtre dialog
+            # dialog filter
             if dialog_only:
                 is_dialog = "Dial" in entry.type
                 if not is_dialog:
                     return False
 
+            # pwned filter
             if pwned_only:
                 is_pwned = len(entry.hash_type) > 0
                 if not is_pwned:
@@ -374,7 +384,8 @@ class USR02_manager:
         count = {
             'bcode': 0,
             'passcode': 0,
-            'x-issha': 0
+            'x-issha_1024': 0,
+            'x-issha_15000': 0
         }
 
         header_line = f" | {'---':3} | {'-----------------':18} | {'----------':10} | {'-------------':13} | {'----------------':<18} | {'-------------------':<20} | {'-------------':13} | {'----------':10} | {'--------------':10} | {'--------------------------------------------':45}"
