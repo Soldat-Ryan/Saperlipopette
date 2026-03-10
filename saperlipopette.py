@@ -192,13 +192,11 @@ class USR02_manager:
     
                 # ISSHA
                 elif hash.find(X_ISSHA_1024) >= 0 and len(hash) == X_ISSHA_1024_LEN:
-                    log_info(f"X_ISSHA_1024 FOUND")
                     obj = self.get_user_by_issha(hash)
                     if obj and obj.x_issha == hash:
                         obj.cracked_passwords["x-issha"] = password
                         obj.hash_type = X_ISSHA_1024
                 elif hash.find(X_ISSHA_15000) >= 0 and len(hash) == X_ISSHA_15000_LEN:
-                    log_info(f"X_ISSHA_15000 FOUND")
                     obj = self.get_user_by_issha(hash)
                     if obj and obj.x_issha == hash:
                         obj.cracked_passwords["x-issha"] = password
@@ -512,7 +510,7 @@ class USR02_manager:
                 'L': 20,  # BCODE VALUE
                 'M': 45,  # PASSCODE HASH
                 'N': 20,  # PASSCODE VALUE
-                'O': 60,  # X-ISSHA HASH
+                'O': 100,  # X-ISSHA HASH
                 'P': 20,  # X-ISSHA VALUE
                 'Q': 17,  # LAST CONNECTION
                 'R': 12,  # MDP INITIAL
