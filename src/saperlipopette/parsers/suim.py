@@ -170,11 +170,14 @@ def parse_suim(tf: TextFile) -> SuimResult:
         result.warnings.append("system/client not found in header")
     noun = "transaction" if result.by_user else "user"
     if result.announced_count is not None and result.announced_count != result.row_count:
-        result.warnings.append(f"header announces {result.announced_count} {noun}(s), {result.row_count} parsed")
+        result.warnings.append(
+            f"header announces {result.announced_count} {noun}(s), {result.row_count} parsed"
+        )
     weird = [b for b in result.bnames if has_control_chars(b)]
     if weird:
         result.warnings.append(
-            f"{len(weird)} user name(s) with control characters: " + ", ".join(printable(b) for b in weird[:3])
+            f"{len(weird)} user name(s) with control characters: "
+            + ", ".join(printable(b) for b in weird[:3])
         )
     return result
 

@@ -18,7 +18,7 @@ from saperlipopette.hashes import STATUSES
 from saperlipopette.reportdata import DETAIL_COLUMNS, ReportData
 
 # Clean, modern "IT reporting" palette: slate-indigo base with purposeful accents.
-INK = "243B53"       # deep slate-indigo (headers, titles)
+INK = "243B53"  # deep slate-indigo (headers, titles)
 GRIDLINE = "E6EBF1"  # faint cool gridlines
 HEADER_FILL = PatternFill(start_color=INK, end_color=INK, fill_type="solid")
 HEADER_FONT = Font(bold=True, color="FFFFFF")
@@ -224,8 +224,11 @@ def _codvn_sheet(wb: Workbook, data: ReportData) -> None:
         _style_header_cells(ws, head_row, range(1, len(combo_header) + 1))
         for st in data.stats:
             ws.append(
-                [f"{st.sid}{('/' + st.label) if st.label else ''}", st.mandt,
-                 *[st.by_hash_combo.get(c, 0) for c in combos]]  # fmt: skip
+                [
+                    f"{st.sid}{('/' + st.label) if st.label else ''}",
+                    st.mandt,
+                    *[st.by_hash_combo.get(c, 0) for c in combos],
+                ]
             )
     _autofit(ws, {1: 16, 2: 8})
     _vcenter(ws)

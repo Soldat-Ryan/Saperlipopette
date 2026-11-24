@@ -57,11 +57,27 @@ def is_salted_hash(stored: str) -> bool:
 # CODVN F/G (PASSCODE) 160-byte magic table (from John the Ripper's sapG; pinned by the SAPCPIC
 # lab vector and the public "hauser"/VAN vector in test_default_password).
 _MAGIC_G = bytes.fromhex(
-    "91ac51149f675443" "24e73be028747bc2" "863313eb5a4fcb5c" "080a73370e5d1c2f"
-    "338fe6e5f89baedd" "16f24b8d2ce1d4dc" "b0cbdf9dd4706d17" "f94d423f9b1b1194"
-    "9f5bc19b06059d03" "9d5e138a1e9a6ae8" "d97c141758c72af6" "a199630ad7fd70c3"
-    "f65e74130" "3c90b04269" "8f7268a929325b0" "a20d23ed63796d13" "32fa3c35029aa3b3"
-    "dd8e0a24bf51c37c" "cd559f37af944c29" "085282b23b4e379f" "170791113bfdcd"
+    "91ac51149f675443"
+    "24e73be028747bc2"
+    "863313eb5a4fcb5c"
+    "080a73370e5d1c2f"
+    "338fe6e5f89baedd"
+    "16f24b8d2ce1d4dc"
+    "b0cbdf9dd4706d17"
+    "f94d423f9b1b1194"
+    "9f5bc19b06059d03"
+    "9d5e138a1e9a6ae8"
+    "d97c141758c72af6"
+    "a199630ad7fd70c3"
+    "f65e74130"
+    "3c90b04269"
+    "8f7268a929325b0"
+    "a20d23ed63796d13"
+    "32fa3c35029aa3b3"
+    "dd8e0a24bf51c37c"
+    "cd559f37af944c29"
+    "085282b23b4e379f"
+    "170791113bfdcd"
 )
 
 

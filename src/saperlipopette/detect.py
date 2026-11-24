@@ -30,7 +30,9 @@ _SUIM_META = re.compile(
     re.IGNORECASE,
 )
 # Weak SUIM signal (table header only), used only after USR02 detection has failed.
-_SUIM_TABLE = re.compile(r"User\s*name|Utilisat|Transaction\s+Code|Code\s+(?:de\s+)?transaction", re.IGNORECASE)
+_SUIM_TABLE = re.compile(
+    r"User\s*name|Utilisat|Transaction\s+Code|Code\s+(?:de\s+)?transaction", re.IGNORECASE
+)
 _PARAM_HEADER = re.compile(r"Parameter\s+Name|RSPARAM|RSPFPAR|Profile\s+parameters", re.IGNORECASE)
 _PARAM_LINE = re.compile(r"^\s*[A-Za-z][A-Za-z0-9_]*/[A-Za-z0-9_/]+[\s\t]")
 _SID_DIR = re.compile(r"/usr/sap/([A-Za-z0-9]{3})/")

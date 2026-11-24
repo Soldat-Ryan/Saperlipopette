@@ -8,9 +8,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from saperlipopette.defaults import STANDARD_ACCOUNTS, defaults_for, matched_default
-from saperlipopette.sapcrypt import is_salted_hash
 from saperlipopette.hashes import Kind, Status
 from saperlipopette.names import lookalike_groups
+from saperlipopette.sapcrypt import is_salted_hash
 from saperlipopette.scoring import ScoredUser, compute_scores
 from saperlipopette.textio import has_control_chars, printable
 
@@ -136,11 +136,16 @@ def compute_findings(
         fmts = "+".join(k.value.upper() for k in (Kind.BCODE, Kind.PASSCODE) if k in kinds)
         legacy.append(f"{_label(s)} ({fmts})")
     if dc == "0":
-        note = "login/password_downwards_compatibility=0: these legacy hashes are NOT used for logon (modern hash/SSO only)."
+        note = (
+            "login/password_downwards_compatibility=0: these legacy hashes are NOT used for "
+            "logon (modern hash/SSO only)."
+        )
     elif dc is None:
         note = "Usability depends on login/password_downwards_compatibility (param not imported)."
     else:
-        note = f"login/password_downwards_compatibility={dc}: these legacy hashes are still accepted for logon."
+        note = (
+            f"login/password_downwards_compatibility={dc}: these legacy hashes are still accepted for logon."
+        )
     add("legacy_only_hash", "high", "Accounts with only a legacy BCODE/PASSCODE hash", legacy, note)
 
     # 3c. Accounts that MAY be unusable under the password policy (possibility, not assertion).

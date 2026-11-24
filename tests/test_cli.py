@@ -58,3 +58,18 @@ def test_unknown_status(run):
     run("workspace", "create", "client")
     r = run("users", "--status", "pwned")
     assert r.exit_code == 1
+
+
+def test_import_auto_overrides(run, fixtures):
+    run("workspace", "create", "client")
+    r = run("import", "auto", str(fixtures["se16n"]), "--sid", "SYN", "-m", "100")
+    assert r.exit_code == 0, r.output
+    assert "usr02" in r.output and "account(s)" in r.output
+
+
+def test_import_auto_missing_sid_noninteractive(run, fixtures):
+    run("workspace", "create", "client")
+    # No --sid and no TTY: must not hang; reports an error row instead of prompting.
+    r = run("import", "auto", str(fixtures["se16"]))
+    assert r.exit_code == 0, r.output
+    assert "no SID" in r.output

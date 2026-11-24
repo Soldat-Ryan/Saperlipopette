@@ -20,7 +20,6 @@ from saperlipopette import (
     rights,
     wordlists,
 )
-from saperlipopette.textio import read_text_file
 from saperlipopette.cracking import Tool
 from saperlipopette.hashes import ROLES, STATUSES, Role
 from saperlipopette.parsers.suim import SuimParseError
@@ -43,6 +42,7 @@ from saperlipopette.render import (
     warn,
 )
 from saperlipopette.reports import build_excel, build_html
+from saperlipopette.textio import read_text_file
 
 WORDLIST_KINDS = ("cracked", "escalate", "context", "defaults")
 REPORT_KINDS = ("excel", "html")
@@ -286,11 +286,12 @@ def import_params_cmd(
 def import_auto(
     files: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, help="Any SAP exports.")],
     sid: Annotated[
-        Optional[str], typer.Option("--sid", help="SID (else inferred from a SUIM or params file).")
+        Optional[str],
+        typer.Option("--sid", help="Force one SID for every USR02/USH02 file (else inferred or asked)."),
     ] = None,
     mandant: Annotated[
         Optional[str],
-        typer.Option("--mandant", "-m", help="Client, for exports with no MANDT column (e.g. SE16N)."),
+        typer.Option("--mandant", "-m", help="Force the client for exports with no MANDT (else asked)."),
     ] = None,
     label: Annotated[str, typer.Option("--label", help="Instance label.")] = "",
     fmt: Annotated[str, typer.Option("--format", "-f", help="USR02 format override.")] = "auto",
@@ -298,9 +299,11 @@ def import_auto(
 ) -> None:
     """Import many files at once, auto-detecting each type (USR02, USH02, SUIM, params).
 
-    The client is read from the data (USR02/USH02) or the header (SUIM); params are system-wide.
-    SE16N and other exports that omit the MANDT column need --mandant. The SID is not stored in
-    USR02/USH02, so it is taken from --sid or inferred from a SUIM/params file in the same batch.
+    A batch may mix several systems (prod, preprod, dev). The SID is read from a SUIM/params
+    header when present; USR02/USH02 do not carry it, so it is taken from --sid or, in an
+    interactive terminal, asked per file (the previous answer is offered as the default). The
+    client is read from USR02/USH02 data; exports with no MANDT column (e.g. SE16N) are asked
+    for a client. In a non-interactive run a missing SID or client is an error, never a prompt.
     """
     from rich.table import Table
 
@@ -308,20 +311,74 @@ def import_auto(
         _, conn = _open()
     except KNOWN_ERRORS as exc:
         _fail(exc)
+
+    interactive = sys.stdin.isatty()
     tfs = {f: read_text_file(f) for f in files}
     kinds = {f: detect.detect_import_kind(tf) for f, tf in tfs.items()}
-    eff_sid = sid or next((s for tf in tfs.values() if (s := detect.infer_sid(tf))), None)
+
+    state = {"last_sid": sid or ""}
+    mandant_by_sid: dict[str, str] = {}
+
+    def ask_sid(fname: str) -> str:
+        while True:
+            ans = typer.prompt(f"  SID for {fname}", default=state["last_sid"] or None).strip()
+            try:
+                importer.validate_sid(ans)
+            except KNOWN_ERRORS as exc:
+                warn(str(exc))
+                continue
+            state["last_sid"] = ans
+            return ans
+
+    def ask_mandant(fname: str, for_sid: str) -> str:
+        while True:
+            ans = typer.prompt(
+                f"  client (mandant) for {fname} (SID {for_sid})",
+                default=mandant_by_sid.get(for_sid) or None,
+            ).strip()
+            try:
+                m = importer.validate_mandant(ans)
+            except KNOWN_ERRORS as exc:
+                warn(str(exc))
+                continue
+            if m is None:
+                warn("a client is required for this export")
+                continue
+            mandant_by_sid[for_sid] = m
+            return m
+
+    def resolve_sid(f: Path, kind: str) -> str:
+        if sid:
+            return sid
+        inferred = detect.infer_sid(tfs[f], kind)
+        if inferred:
+            return inferred
+        if interactive:
+            return ask_sid(f.name)
+        raise importer.ImportFailure("no SID found (pass --sid)")
+
+    def mandant_retry(call, fname: str, for_sid: str):
+        try:
+            return call(mandant or mandant_by_sid.get(for_sid))
+        except importer.ImportFailure as exc:
+            if "MANDT" in str(exc) and interactive:
+                return call(ask_mandant(fname, for_sid))
+            raise
 
     # USR02 first so USH02/SUIM can match the current snapshot.
     order = {"usr02": 0, "ush02": 1, "suim": 2, "params": 3, "unknown": 9}
-    rows: list[tuple[str, str, str]] = []
+    rows: list[tuple[str, str, str, str]] = []
     for f in sorted(files, key=lambda f: order.get(kinds[f], 9)):
         kind = kinds[f]
+        row_sid = ""
         try:
             if kind == "usr02":
-                if not eff_sid:
-                    raise importer.ImportFailure("no SID found (pass --sid)")
-                plans = importer.prepare_usr02_import(conn, f, eff_sid, mandant, label, fmt)
+                row_sid = resolve_sid(f, kind)
+                plans = mandant_retry(
+                    lambda m, f=f, s=row_sid: importer.prepare_usr02_import(conn, f, s, m, label, fmt),
+                    f.name,
+                    row_sid,
+                )
                 stored, clients = 0, set()
                 for plan in plans:
                     clients.add(plan.mandt)
@@ -333,12 +390,16 @@ def import_auto(
                     f"{stored} account(s)" if stored else "identical snapshot, skipped"
                 ) + f" · client {', '.join(sorted(clients))}"
             elif kind == "ush02":
-                if not eff_sid:
-                    raise importer.ImportFailure("no SID found (pass --sid)")
-                res = history.import_ush02(conn, f, eff_sid, mandant, label)
+                row_sid = resolve_sid(f, kind)
+                res = mandant_retry(
+                    lambda m, f=f, s=row_sid: history.import_ush02(conn, f, s, m, label),
+                    f.name,
+                    row_sid,
+                )
                 status = f"{res.hashes_added} history hash(es) → {res.accounts} account(s)"
             elif kind == "suim":
-                res = rights.import_suim(conn, f, eff_sid, None, label)
+                res = rights.import_suim(conn, f, sid, None, label)
+                row_sid = sid or detect.infer_sid(tfs[f]) or ""
                 what = (
                     f"user {res.bname}: {res.row_count} tcode(s)"
                     if res.bname
@@ -346,23 +407,24 @@ def import_auto(
                 )
                 status = f"{what} · client {res.mandt}"
             elif kind == "params":
-                psid = eff_sid or detect.infer_sid(tfs[f], "params")
-                if not psid:
-                    raise importer.ImportFailure("no SID found (pass --sid)")
-                res = params.import_params(conn, f, psid, label)
+                row_sid = resolve_sid(f, kind)
+                res = params.import_params(conn, f, row_sid, label)
                 status = f"{len(res.params)} param(s) · system-wide (no client)"
             else:
                 status = "skipped (type not recognized)"
         except KNOWN_ERRORS as exc:
             status = f"ERROR: {exc}"
-        rows.append((f.name, kind, status))
+        rows.append((f.name, kind, row_sid, status))
 
-    table = Table(title=f"Auto-import · {len(files)} file(s) · SID {eff_sid or '?'}", header_style="bold")
+    sids_seen = sorted({s for _, _, s, _ in rows if s})
+    title = f"Auto-import · {len(files)} file(s)" + (f" · SID {', '.join(sids_seen)}" if sids_seen else "")
+    table = Table(title=title, header_style="bold")
     table.add_column("File")
     table.add_column("Type")
+    table.add_column("SID")
     table.add_column("Result")
-    for name, kind, status in rows:
-        table.add_row(t(name), kind, t(status))
+    for name, kind, rsid, status in rows:
+        table.add_row(t(name), kind, rsid or "?", t(status))
     console.print(table)
 
 

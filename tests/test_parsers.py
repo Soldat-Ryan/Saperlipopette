@@ -122,9 +122,11 @@ def test_se16_tsv_drops_trailing_empty_fields(tmp_path):
     # DDIC row keeps all columns; GUEST row drops the two trailing empty ones (CLASS, SECURITY_POLICY).
     full = "\t".join(["", "100", "DDIC", "I", "A", "SUPER", ""])
     short = "\t".join(["", "100", "GUEST", "H", "A"])
-    text = "﻿Table:\t\t\tUSR02\nDisplayed Fields:\t\t 6\tof\t 6\tFixed Columns:\t 2\n\n" + "\n".join(
-        [header, full, short]
-    ) + "\n"
+    text = (
+        "﻿Table:\t\t\tUSR02\nDisplayed Fields:\t\t 6\tof\t 6\tFixed Columns:\t 2\n\n"
+        + "\n".join([header, full, short])
+        + "\n"
+    )
     p = tmp_path / "se16_tabs_short.txt"
     p.write_text(text, encoding="utf-8")
     res = parse_usr02(read_text_file(p))

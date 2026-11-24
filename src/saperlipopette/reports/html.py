@@ -52,9 +52,7 @@ def _svg_bars(series: list[tuple[str, int]], width: int = 560, height: int = 240
     )
 
 
-def _svg_pie(
-    series: list[tuple[str, int]], size: int = 220, colors: list[str] | None = None
-) -> str:
+def _svg_pie(series: list[tuple[str, int]], size: int = 220, colors: list[str] | None = None) -> str:
     total = sum(v for _, v in series)
     if not total:
         return "<p class='muted'>No data.</p>"

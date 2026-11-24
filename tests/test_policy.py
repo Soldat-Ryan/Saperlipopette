@@ -23,7 +23,8 @@ def test_legacy_only_when_downwards_compat_off():
     # a salted hash present -> the weak hash is not the only option
     assert policy_notes({}, "I", [_h(Kind.PWDSALTEDHASH), _h(Kind.BCODE)], pol, TODAY) == []
     # downwards_compat != 0 -> weak hashes still accepted
-    assert policy_notes({}, "G", [_h(Kind.BCODE)], {"login/password_downwards_compatibility": "1"}, TODAY) == []
+    pol_on = {"login/password_downwards_compatibility": "1"}
+    assert policy_notes({}, "G", [_h(Kind.BCODE)], pol_on, TODAY) == []
 
 
 def test_expiration():
@@ -33,7 +34,8 @@ def test_expiration():
     # recently changed -> no note
     assert policy_notes({"PWDCHGDATE": "15.12.2025"}, "H", [_h(Kind.PWDSALTEDHASH)], pol, TODAY) == []
     # expiration disabled (0) -> never
-    assert policy_notes({"PWDCHGDATE": "01.01.2000"}, "H", [_h(Kind.PWDSALTEDHASH)], {"login/password_expiration_time": "0"}, TODAY) == []
+    pol_off = {"login/password_expiration_time": "0"}
+    assert policy_notes({"PWDCHGDATE": "01.01.2000"}, "H", [_h(Kind.PWDSALTEDHASH)], pol_off, TODAY) == []
 
 
 def test_idle_productive_and_initial():
