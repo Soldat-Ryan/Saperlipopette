@@ -34,8 +34,14 @@ Python ≥ 3.11, macOS or Linux, 100 % offline once installed.
 ```sh
 git clone git@gitlab.com:Soldat-Ryan/saperlipopette.git
 cd saperlipopette
-uv tool install .            # or: pipx install .
-# development
+pipx install .               # recommended — isolated CLI install
+# or, if you use uv:
+uv tool install .
+```
+
+For development, use uv (it manages the project and the committed `uv.lock`):
+
+```sh
 uv sync                      # installs dev tools too; then: uv run pytest / uv run ruff check
 ```
 
