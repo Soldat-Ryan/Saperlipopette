@@ -1,0 +1,86 @@
+"""Shared data assembly for the Excel and HTML reports (format-agnostic)."""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass, field
+from datetime import date
+
+from saperlipopette.findings import Finding, compute_findings
+from saperlipopette.hashes import Status
+from saperlipopette.queries import SystemStats, compute_stats, mask_password
+from saperlipopette.scoring import ScoredUser, compute_scores
+
+DETAIL_COLUMNS = [
+    "SID",
+    "Client",
+    "BNAME",
+    "Type",
+    "Status",
+    "Score",
+    "Exploitable",
+    "Password",
+    "CODVN",
+    "Reference hash",
+    "Critical tcodes",
+    "Lock",
+    "Validity",
+    "Last logon",
+    "Reason",
+]
+
+
+@dataclass(slots=True)
+class ReportData:
+    generated_at: str
+    stats: list[SystemStats]
+    scored: list[ScoredUser]
+    findings: list[Finding]
+    hide_pwd: bool = False
+    systems: list[tuple[str, str]] = field(default_factory=list)  # (sid, mandt) in order
+
+    def rows_for(self, sid: str, mandt: str) -> list[list[str]]:
+        out = []
+        for s in self.scored:
+            u = s.user
+            if u.sid != sid or u.mandt != mandt:
+                continue
+            st = u.status
+            ref = u.reference
+            exploit = "yes" if s.exploitable else ("RFC only" if s.rfc_only else "no")
+            out.append([
+                u.sid, u.mandt, u.bname, u.state.user_type, st.status.value, f"{s.score:g}", exploit,
+                mask_password(st.password, self.hide_pwd) if st.password else "",
+                u.fields.get("CODVN") or "", f"{ref.kind.value} {ref.variant}" if ref else "",
+                ", ".join(sorted(s.critical)), "locked" if u.state.locked else "unlocked",
+                u.state.validity, u.fields.get("TRDAT") or "", "; ".join(u.reasons),
+            ])  # fmt: skip
+        return out
+
+    @property
+    def total_accounts(self) -> int:
+        return sum(s.accounts for s in self.stats)
+
+    @property
+    def total_cracked(self) -> int:
+        return sum(1 for s in self.scored if s.user.status.status == Status.CRACKED)
+
+    @property
+    def total_exploitable(self) -> int:
+        return sum(1 for s in self.scored if s.exploitable)
+
+
+def assemble(
+    conn: sqlite3.Connection,
+    sid: str | None = None,
+    mandt: str | None = None,
+    today: date | None = None,
+    hide_pwd: bool = False,
+) -> ReportData:
+    from saperlipopette.db import now_iso
+
+    stats = compute_stats(conn, sid, mandt)
+    scored = compute_scores(conn, sid, mandt, today)
+    findings = compute_findings(conn, sid, mandt, today)
+    systems = [(s.sid, s.mandt) for s in stats]
+    return ReportData(now_iso(), stats, scored, findings, hide_pwd, systems)

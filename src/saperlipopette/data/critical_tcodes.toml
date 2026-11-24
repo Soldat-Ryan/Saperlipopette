@@ -1,0 +1,108 @@
+# Critical SAP transactions for the exploitability score (editable).
+#
+# severity: critical | high | medium   (weights in [score])
+# Each entry: impact (why it matters) and the authorization objects really behind it.
+# Note: SUIM "by transaction" only proves S_TCODE, not the auth object — see README.
+
+[score]
+# Weight per severity, and the account-type multiplier used by the priority score.
+severity_weight = { critical = 100, high = 40, medium = 15 }
+type_weight = { A = 1.0, S = 1.0, B = 0.6, C = 0.6, L = 0.0 }
+# Multipliers applied to the base (sum of critical-tcode severities).
+password_known = 3.0
+exploitable = 2.0
+
+[tcodes.SM49]
+severity = "critical"
+impact = "Execute external OS commands"
+auth_objects = ["S_LOG_COM", "S_RZL_ADM"]
+
+[tcodes.SM69]
+severity = "critical"
+impact = "Maintain and execute external OS commands"
+auth_objects = ["S_LOG_COM", "S_RZL_ADM"]
+
+[tcodes.SE38]
+severity = "critical"
+impact = "Run arbitrary ABAP reports"
+auth_objects = ["S_DEVELOP", "S_PROGRAM"]
+
+[tcodes.SA38]
+severity = "critical"
+impact = "Run arbitrary ABAP reports"
+auth_objects = ["S_PROGRAM"]
+
+[tcodes.SE80]
+severity = "critical"
+impact = "ABAP workbench: create/modify and run code"
+auth_objects = ["S_DEVELOP"]
+
+[tcodes.SE37]
+severity = "critical"
+impact = "Create/run function modules"
+auth_objects = ["S_DEVELOP"]
+
+[tcodes.SE16]
+severity = "high"
+impact = "Read any table (data exfiltration, hash tables)"
+auth_objects = ["S_TABU_DIS", "S_TABU_NAM"]
+
+[tcodes.SE16N]
+severity = "high"
+impact = "Read/maintain any table"
+auth_objects = ["S_TABU_DIS", "S_TABU_NAM"]
+
+[tcodes.SE17]
+severity = "high"
+impact = "Display table contents"
+auth_objects = ["S_TABU_DIS"]
+
+[tcodes.SU01]
+severity = "critical"
+impact = "User administration: create users, reset passwords, grant roles"
+auth_objects = ["S_USER_GRP", "S_USER_AGR"]
+
+[tcodes.SU02]
+severity = "high"
+impact = "Maintain authorization profiles"
+auth_objects = ["S_USER_PRO"]
+
+[tcodes.SU10]
+severity = "critical"
+impact = "Mass user maintenance"
+auth_objects = ["S_USER_GRP"]
+
+[tcodes.PFCG]
+severity = "critical"
+impact = "Role maintenance: grant any authorization"
+auth_objects = ["S_USER_AGR", "S_USER_AUT"]
+
+[tcodes.SM59]
+severity = "high"
+impact = "RFC destinations: pivot to other systems"
+auth_objects = ["S_RFC_ADM"]
+
+[tcodes.STMS]
+severity = "high"
+impact = "Transport management: move code between systems"
+auth_objects = ["S_CTS_ADMI"]
+
+[tcodes.SM36]
+severity = "medium"
+impact = "Schedule background jobs"
+auth_objects = ["S_BTCH_ADM", "S_BTCH_JOB"]
+
+[tcodes.SM37]
+severity = "medium"
+impact = "Monitor/manage background jobs"
+auth_objects = ["S_BTCH_JOB"]
+
+[tcodes.RZ10]
+severity = "high"
+impact = "Edit profile parameters (security settings)"
+auth_objects = ["S_RZL_ADM"]
+
+[tcodes.RZ11]
+severity = "medium"
+impact = "Display/maintain profile parameters"
+auth_objects = ["S_RZL_ADM"]

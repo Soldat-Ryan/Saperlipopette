@@ -1,160 +1,201 @@
 # Saperlipopette
 
-Permet de parser une table USR02 exportée via SE16, SE16N ou SE17.
+Offline toolkit to exploit a SAP **USR02** table retrieved during an **authorized** SAP pentest:
+snapshot tracking, hash roles per `CODVN`, cracking workflow, rights cross-check and reporting.
 
-⚠️ Seul le mode d'export "FICHIER NON CONVERTI" est pris en charge (faut pas abuser non plus)
+Repository: <https://gitlab.com/Soldat-Ryan/saperlipopette>
 
-Soit via l'export proposé directement par la transaction, soit via Système > Liste > Sauvegarder > Fichier local (non converti)
+> **Reference docs** — [`RULES.md`](RULES.md): how the tool reads and classifies a USR02 table
+> (CODVN, hash roles, statuses, compromise logic, findings, data-integrity rules).
+> [`docs/INVARIANTS.md`](docs/INVARIANTS.md): the guarantees the tool must always uphold.
 
-Features :
-- Génération de fichier de hash pour hashcat ou john
-- Analyse d'un potfile pour associer les mots de passe cassés aux comptes dans USR02
-- Export des mots de passes cassés BCODE, PASSCODE ou I-SSHA pour les réutiliser comme wordlist
-- Analyse les autorisations à partir des exports SUIM
-- Génération d'un rapport détaillé sur chaque utilisateur, statut du compte, mot de passe cassé ou non, etc.
+> Status: **v2**. Workspaces + USR02 import with diff, hash export, potfiles, wordlists, USH02,
+> SUIM, exploitability, score, Excel/HTML reports and findings are done. The USH02 and
+> policy-parameter parsers await confirmation against a real export. The previous single-file script
+> is kept in `legacy/` (git-ignored) for reference.
 
-![](./output.png)
+## Legal and ethical use
 
-## Prérequis
-- openpyxl==3.1.5
-- pandas==3.0.0
+**Saperlipopette is for authorized security testing only.** It is built to analyze a SAP `USR02`
+table that you are **explicitly permitted** to assess — a signed penetration-test engagement, a bug
+bounty within its scope, a lab you own, or a CTF. Using it against systems or data you are not
+authorized to test is illegal in most jurisdictions and is not a supported use case.
 
-## Installation
+The tool processes real credential material (password hashes, and cracked passwords in clear). You
+are responsible for handling that data lawfully: keep workspaces, wordlists, potfiles and reports on
+controlled storage and destroy them at the end of the engagement. The software is provided **as is,
+without warranty**; the authors accept no liability for misuse or for any damage caused by its use.
+See [`SECURITY.md`](SECURITY.md).
+
+## Install
+
+Python ≥ 3.11, macOS or Linux, 100 % offline once installed.
+
 ```sh
-git clone https://git.xmco.fr/jcouppey/saperlipopette.git
+git clone git@gitlab.com:Soldat-Ryan/saperlipopette.git
 cd saperlipopette
-pip install -r requirements.txt
+uv tool install .            # or: pipx install .
+# development
+uv sync                      # installs dev tools too; then: uv run pytest / uv run ruff check
 ```
 
-## Help
-```
-usage: saperlipopette.py [-h] --sid SID [--mandant MANDANT] --usr02-file USR02_FILE --mode MODE [--suim_file SUIM_FILE] [--hashcat-output] [--john-output] [--potfile POTFILE] [--pwned-only] [--active-only]
-                         [--dialog-only] [--hide-pwd] [--export-hash-wordlist] [--export-output]
+Dependencies: `typer`, `rich` (dev: `pytest`, `ruff`).
 
-options:
-  -h, --help            show this help message and exit
-  --sid SID             SID
-  --mandant MANDANT     Mandant (000-999) required except with se17 import mode
-  --usr02-file USR02_FILE
-                        USR02 file exported via SE16,SE17,CSV (unconverted format)
-  --mode MODE           USR02 export mode [SE16, SE17 (unconverted format), CSV (separator ;)]
-  --suim_file SUIM_FILE
-                        Give suim file[s] (unconverted format)
-  --hashcat-output      Export hash output for hashcat: <SID>-USR02-HASHCAT.<TYPE>
-  --john-output         Export hash output for john the ripper: <SID>-USR02-JOHN.<TYPE>
-  --potfile POTFILE     Give potfile to identify compromised users
-  --pwned-only          Show compromised users only
-  --active-only         Show only active users (not expired or locked)
-  --dialog-only         Show Dialog users only
-  --hide-pwd            Hide passwords
-  --export-hash-wordlist
-                        Export hash wordlist
-  --export-output       Export data to an excel file
+## Quick start
+
+```sh
+saperlipopette workspace create acme                  # one workspace = one client
+export SAPERLIPOPETTE_WORKSPACE=acme                  # or -w acme on every command
+
+saperlipopette import usr02 PRD-SE17-USR02.txt --sid PRD --dry-run   # parse + diff, write nothing
+saperlipopette import usr02 PRD-SE17-USR02.txt --sid PRD             # asks for confirmation
+saperlipopette import usr02 USR02_SE16N.txt --sid QAS --mandant 100 --yes
+
+saperlipopette stats
+saperlipopette users --sid PRD --active-only --dialog-only
+saperlipopette users --status password_disabled
+saperlipopette diff --sid PRD --mandant 310            # last two snapshots
 ```
 
+## Commands
 
-## Utilisation
-```bash
-# Analyse simple d'un dump USR02 exporté avec SE16
-# ⚠️ Mandant requis au format SE16
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mandant 310 --mode se16
+| Command | Purpose |
+|---|---|
+| `workspace create\|list\|info [<name>]` | Manage workspaces (`./workspaces/<name>.db`). |
+| `import usr02 <file> --sid SID [--mandant 100] [--label prod] [--format auto] [--dry-run] [--yes] [--force]` | Import a USR02 export, one snapshot per client. |
+| `import ush02 <file> --sid SID [--mandant 100] [--label]` | Import USH02 (password change history); previous hashes become `history`. |
+| `import suim <file>... [--sid] [--mandant] [--label]` | Import SUIM exports (users authorized for a transaction). |
+| `import params <file> --sid SID [--label]` | Import password-policy parameters (RZ11/RSPARAM, experimental). |
+| `potfile <file>... [--format auto\|hashcat\|john]` | Import hashcat/john potfiles; cracks stored by hash value. |
+| `hashes export [--tool hashcat\|john\|both] [--sid] [--mandant] [--role R]...` | Export uncracked hashes, one file per kind/variant/role, with suggested commands. |
+| `wordlist cracked\|escalate\|context\|defaults [--sid] [--role R]... [--user-passwords] [--hide-pwd]` | Generate wordlists. |
+| `report excel\|html [--output] [--sid] [--mandant] [--hide-pwd]` | Generate the Excel or standalone HTML report. |
+| `users [--sid] [--mandant] [--active-only] [--dialog-only] [--pwned-only] [--status S]... [--suspicious-names] [--anomalies] [--hide-pwd] [--limit N]` | Accounts of the current snapshots with anomalies, status, lock, validity and reason (look-alikes first). |
+| `stats [--sid] [--mandant]` | Counters per system/client: statuses, CODVN, user types, hashes per kind/variant/role, and accounts per **exact hash combination**. |
+| `diff --sid SID --mandant 100 [--label] [--from ID --to ID]` | Diff two snapshots (default: last two). |
 
-# Analyse simple d'un dump USR02 exporté avec SE17
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE17-USR02.txt --mode se17
+Global option: `--workspace/-w <name or path.db>` (env `SAPERLIPOPETTE_WORKSPACE`). Without it,
+the only workspace present in `./workspaces/` is used.
 
-# Export avec formatage Hashcat et John
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --hashcat-output --john-output
+See [`RULES.md`](RULES.md) for what the statuses, CODVN, roles and findings mean.
 
-# Analyse en utilisant un potfile
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE]
+## Supported exports
 
-# Générer une wordlist par type de hash pour les réutiliser dans John et Hashcat
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --export-hash-wordlist
+The format is **auto-detected** (`--format` forces it). Encoding is detected (UTF-8 with or without
+BOM, UTF-16, cp1252/latin-1), CRLF and LF both work. Columns are always mapped **by name**, never by
+position: technical names (`BNAME`), names truncated by SE17 (`PWDST` → `PWDSTATE`) or GUI labels
+(EN verified, FR best effort; see `columns.py` to add labels or another language).
 
-# Afficher uniquement les utilisateurs compromis
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --pwned-only
+> **Export every column.** Because columns are matched by name, the export must contain the **full
+> column set** — do not deselect columns in SE16/SE16N/SE17. An export with columns removed, or whose
+> header language is not recognized, is out of scope for now and fails with a clear error rather than
+> guessing. (Planned later: a structure-based fallback for unknown languages, and a direct USR02
+> export from the database.)
 
-# Afficher uniquement les utilisateurs actifs compromis de type Dialog
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --pwned-only --active-only --dialog-only
+| Format | How to export | Notes |
+|---|---|---|
+| `se16` | SE16 → USR02 → *Download* → *Unconverted* | `MANDT` present, 44 or 45 columns. |
+| `se16n` | SE16N → USR02 → export as text | Labels instead of technical names, **no `MANDT`** → `--mandant` required. |
+| `se17` | SE17 → USR02 → *System > List > Save > Local file > Unconverted* | Each record printed on 5 blocks, header announces the number of entries (checked). |
+| `se17-tsv` | Same, *Text with tabs* | Tabs are padding; handled per block. |
+| `csv` | Any `;` (or `,`) separated export with a header row | Header row must contain `BNAME` (or a known label). |
 
-# Afficher uniquement les utilisateurs actifs (non bloqués et non expirés)
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --active-only
+**Client (mandant)**: read from the file when `MANDT` exists (a file with several clients gives one
+snapshot per client; `--mandant` keeps only one). Without `MANDT`, `--mandant` is mandatory.
+Nothing is ever deduced from the file name.
 
-# Afficher uniquement les utilisateurs type Dialog
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --dialog-only
+Real exports are messy — corrupted `BNAME`s, look-alike accounts, out-of-domain field values. The
+parser never crashes and surfaces each of these as a pentest signal; see
+[`RULES.md` §10 *Data integrity*](RULES.md#10-data-integrity).
 
-# Afficher les utilisateurs en cachant les mots de passes
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --hide-pwd
+## Cracking workflow
 
-# Extraire les utilisateurs autorisés à exécuter une transaction via un export SUIM
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --suim [SUIM_FILE_1] --suim [SUIM_FILE_2] --suim [SUIM_FILE_3]
-
-# Générer un rapport excel complet
-python3 saperlipopette-v3.py --sid [SID] --usr02-file SE16-USR02.txt --mode se16 --mandant 310 --potfile [POTFILE] --suim [SUIM_FILE_1] --suim [SUIM_FILE_2] --suim [SUIM_FILE_3] --export-output
+```sh
+saperlipopette import usr02 PRD-SE17-USR02.txt --sid PRD --yes
+saperlipopette hashes export --sid PRD            # -> workspaces/<ws>/PRD-<MANDT>/hashes/
+# crack with the suggested commands, then:
+saperlipopette potfile ~/.local/share/hashcat/hashcat.potfile john.pot
+saperlipopette users --sid PRD --pwned-only
+saperlipopette wordlist cracked --sid PRD         # feed back as a wordlist
+saperlipopette wordlist escalate --sid PRD        # BCODE partials -> case variants (+ rules)
 ```
 
-## Rapport EXCEL
-- Crée un fichier USR02-export.xlsx
-- Crée une feuille {SID}-USR02
-- Si on a plusieurs environnements ça crée une nouvelle feuille sans écraser le fichier excel.
+- **One file per `(SID-MANDT, tool, kind, variant, role)`**, so you can prioritize: crack the
+  `reference` files first, then `support`/`stale`/`history`. `--role` restricts the export. By
+  default every non-empty, not-yet-cracked hash is exported.
+- **Modes**: BCODE → hashcat `7700` / john `sapb` (`7701` for a partial RFC_READ_TABLE hash);
+  PASSCODE → `7800` / `sapg` (`7801` partial); PWDSALTEDHASH `{x-issha,1024}` → `10300` / `saph`;
+  `{x-isSHA512,15000}` → hashcat `35000` (recent build required) / john `saph`. Suggested commands
+  are printed after the export.
+- **The BNAME is the salt** for BCODE and PASSCODE, so a name that is not plain ASCII, or that
+  contains `$` or `:`, cannot be expressed in a hash line (the SAP code-page salt would differ from
+  the file's UTF-8 bytes): those hashes are **not exported** and reported — handle them by hand.
+  PWDSALTEDHASH embeds its own salt, so the name never matters there.
+- **Cracks are bound to the hash value**, not to a snapshot: a crack stays valid across re-imports as
+  long as the hash is unchanged. Potfiles from hashcat and john are auto-detected, `$HEX[..]`
+  passwords decoded, unrecognized lines counted and ignored (never a crash).
 
-## Colonnes USR02 - valeurs possibles
-### Mdp est initial
-- 0 : indéterminé
-- 1 : vrai 
-- 2 : faux
+Wordlists (`wordlist <kind>`, deduplicated, under `workspaces/<ws>/wordlists/`):
+`cracked` (every cracked password, old ones included), `escalate` (case variants of partial BCODE
+cracks + a `.rules` file; PASSCODE cracks as PWDSALTEDHASH candidates), `context` (from an optional
+`context.toml`), `defaults` (public SAP default passwords). `--user-passwords` also writes a
+`SID<TAB>client<TAB>BNAME<TAB>password` file. Status semantics (`cracked`/`partial`/`to_crack`…) are
+in [`RULES.md` §3](RULES.md#3-account-status).
 
-ENV BCODE	PASSCODE	X-ISSHA 1024	X-ISSHA 15000	TOTAL
-ABC	477	472	751	0	769
-DEF	100	127	24855	0	24985
-GHI	75	75	186	138	326
-JKL	0	0	182	0	182
-MNO	0	0	594	0	594
-PQR	504	504	325	0	829
-STU	35	31	1415	0	1438
+## Rights and reports
 
-### Statut blocage
-- 0   : non bloqué
-- 32  : bloqué par l'admin central de l'ACU 
-- 64  : bloqué par l'admin 
-- 128 : bloqué apres connexion erronée
-- Si plusieurs blocages, la zone contient la somme des valeurs
+```sh
+saperlipopette import suim DEV-SM49-users.txt DEV-SE16-users.txt   # SID/client from the header
+saperlipopette report excel --sid DEV        # styled workbook + charts
+saperlipopette report html  --sid DEV        # standalone offline page
+```
 
-### Statut du mot de passe
-- 254 : Le mdp ne peut pas être modifié,
-- 255 : Impossible de modifier le mdp,
-- 0   : Le mdp peut être modifié,
-- 1   : Le mdp est initial et doit être modiifé,
-- 2   : Le mdp est expiré et doit être modifié,
-- 3   : Mdp doit être modifié en raison de règles plus strictes
+- **SUIM** proves `S_TCODE` only (not the real authorization object); the header is checked against
+  the targeted system. A built-in critical-transaction referential (editable, example in
+  `data/critical_tcodes.toml`; override with `--critical-tcodes`) drives the priority score. Details
+  in [`RULES.md` §8](RULES.md#8-rights-suim--scope-and-limits).
+- **`report excel`** keeps the styled `{SID}-{MANDT}` detail sheet and adds `Summary` (multi-system,
+  native bar/pie charts), `CODVN` (with the hash-combination table), `Critical rights` (compromised ×
+  critical-tcode matrix) and `Findings`. **`report html`** is a single self-contained offline page
+  (inline CSS, SVG charts, no CDN, no JS).
 
-## TODO
-- Prendre en charge un export USR02 généré directement via hdbsql sur un serveur
-- Ajouter des exports d'exemples (ceux de RM ?)
-- Préciser le type d'export à utiliser pour SUIM
-- Sort -u le fichier de wordlist de hash
-- Sortir un export username:password global ?
-- Mettre le format BCODE et PASSCODE en texte et pas en numérique
-- Gérer le mandant via USR02 ou via l'argument
-- Mettre le hash qu'il faut casser pour avoir le mdp
-- Dire peut etre le nb de comptes qui ont un mdp final BCODE / PASSCODE ?
+## Workspaces and snapshots
 
-## Cas spéciaux
-### Exemples d'interprétation
-Sans aucun filtre, si les stats affichent : 
-- 37 users with cracked passwords out of 24985
-  - 33 BCODE cracked out of 100
-  - 32 PASSCODE cracked out of 127
-  - 5 X-ISSHA cracked out of 24855
+- One workspace = one client = one SQLite file (`./workspaces/<name>.db`). Generated files go to
+  `./workspaces/<name>/<SID>-<MANDT>/`. **End of engagement: delete both.**
+- A workspace holds several **systems** (SID + optional `--label`), several **clients** and
+  timestamped **snapshots**.
+- Every import computes a SHA-256 of the file and of the normalized rows (so an SE16, SE16N or SE17
+  export of the same data has the same fingerprint): an identical snapshot is skipped unless
+  `--force`; otherwise the diff with the previous snapshot is shown **before writing** (added/removed
+  accounts, hash changed = password changed, `UFLAG`, validity, `CODVN`, last logon), then
+  confirmation (`--yes` non-interactive, `--dry-run` for the diff only).
+- Cracked passwords are stored **in clear** (pentest tool, assumed) and bound to the **hash value**.
+  `--hide-pwd` masks them on display and in exports.
 
-Mais qu'avec --pwned-only, ça affiche : 
-- 37 users with cracked passwords out of 37
-  - 29 BCODE cracked out of 100
-  - 32 PASSCODE cracked out of 127
-  - 5 X-ISSHA cracked out of 24855
+## Development
 
-Cela signifie qu'il y a 4 BCODES supplémentaires qui ont été cassés sur les 24 985 mais qui ne correspondent pas au mot de passe réel de l'utilisateur car son PASSCODE ou son x-iSSHA n'ont pas été cassés.
+```sh
+uv sync
+uv run ruff check . && uv run ruff format --check .
+uv run pytest
+python tests/fixtures/synth.py     # regenerate the synthetic fixtures
+```
 
-### Cas où le compte ne fonctionne pas mais n'est ni expiré, ni bloqué
-TODO (hint: passwd policy)
+- Tests only use **synthetic fixtures** (`tests/fixtures/`): same layouts as real exports, fake
+  names, fake hashes (deterministic digests, not real SAP hashes), including a garbage account name.
+- Real client data (`SAMPLES/`, `workspaces/`, potfiles, reports) is git-ignored and must never be
+  committed. Local smoke tests on real samples live in `local/` (git-ignored too).
+- Core modules (`parsers`, `records`, `hashes`, `importer`, `queries`) only use the standard library;
+  `typer`/`rich` are confined to `cli.py`/`render.py`, `openpyxl` to `reports/excel.py`.
 
+## Legacy
+
+`legacy/saperlipopette.py` is the previous single-file script. v2 covers its features and more. The
+folder is git-ignored and kept locally only for reference — delete it (`rm -r legacy/`) once you no
+longer need it.
+
+## License
+
+**MIT** — see [`LICENSE`](LICENSE). Provenance of the SAP hash algorithms and their constants
+(hashcat, John the Ripper, SAP documentation): see [`CREDITS.md`](CREDITS.md).

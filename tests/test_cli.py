@@ -1,0 +1,60 @@
+"""CLI tests (need typer + rich installed: ``uv sync``)."""
+
+import pytest
+
+typer = pytest.importorskip("typer")
+pytest.importorskip("rich")
+
+from typer.testing import CliRunner  # noqa: E402
+
+from saperlipopette.cli import app  # noqa: E402
+
+
+@pytest.fixture
+def run(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("COLUMNS", "250")
+    runner = CliRunner()
+
+    def _run(*args, input=None):
+        return runner.invoke(app, list(args), input=input, catch_exceptions=False)
+
+    return _run
+
+
+def test_full_flow(run, fixtures):
+    assert run("workspace", "create", "client").exit_code == 0
+    r = run("-w", "client", "import", "usr02", str(fixtures["se16"]), "--sid", "SYN", "--yes")
+    assert r.exit_code == 0, r.output
+    assert "import #1 written" in r.output
+    r = run("-w", "client", "users", "--status", "password_disabled")
+    assert r.exit_code == 0
+    assert "SSO_ONLY" in r.output
+    r = run("-w", "client", "stats")
+    assert r.exit_code == 0 and "Password logon disabled" in r.output
+    r = run("-w", "client", "import", "usr02", str(fixtures["se17"]), "--sid", "SYN", "--yes")
+    assert "identical snapshot already imported" in r.output
+    r = run("-w", "client", "workspace", "info")
+    assert r.exit_code == 0 and "SYN" in r.output
+
+
+def test_dry_run_and_mandant_required(run, fixtures):
+    run("workspace", "create", "client")
+    r = run("import", "usr02", str(fixtures["se16n"]), "--sid", "SYN")
+    assert r.exit_code == 1 and "--mandant is required" in r.output
+    r = run("import", "usr02", str(fixtures["se16n"]), "--sid", "SYN", "-m", "100", "--dry-run")
+    assert r.exit_code == 0 and "dry run" in r.output
+    r = run("users")
+    assert "0 account(s) shown" in r.output
+
+
+def test_confirmation_prompt(run, fixtures):
+    run("workspace", "create", "client")
+    r = run("import", "usr02", str(fixtures["se16n"]), "--sid", "SYN", "-m", "100", input="n\n")
+    assert "cancelled" in r.output or "--yes" in r.output
+
+
+def test_unknown_status(run):
+    run("workspace", "create", "client")
+    r = run("users", "--status", "pwned")
+    assert r.exit_code == 1

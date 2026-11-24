@@ -1,0 +1,286 @@
+"""Excel report (openpyxl): detail sheets + Summary / CODVN / Critical rights / Findings + charts."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from openpyxl import Workbook
+from openpyxl.chart import BarChart, PieChart, Reference
+from openpyxl.chart.series import DataPoint
+from openpyxl.chart.shapes import GraphicalProperties
+from openpyxl.drawing.line import LineProperties
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.worksheet import Worksheet
+
+from saperlipopette.hashes import STATUSES
+from saperlipopette.reportdata import DETAIL_COLUMNS, ReportData
+
+# Clean, modern "IT reporting" palette: slate-indigo base with purposeful accents.
+INK = "243B53"       # deep slate-indigo (headers, titles)
+GRIDLINE = "E6EBF1"  # faint cool gridlines
+HEADER_FILL = PatternFill(start_color=INK, end_color=INK, fill_type="solid")
+HEADER_FONT = Font(bold=True, color="FFFFFF")
+ZEBRA_FILL = PatternFill(start_color="F0F4F8", end_color="F0F4F8", fill_type="solid")
+CENTER = Alignment(horizontal="center", vertical="center")
+LEFT = Alignment(horizontal="left", vertical="center")
+TITLE_FONT = Font(bold=True, size=14, color=INK)
+
+# Bar series (Accounts, Active, Cracked, Exploitable, ...): neutral -> alert progression.
+PALETTE = ["486581", "4098D7", "E0A458", "D1495B", "3EB489", "829AB1", "7C6BA8", "2CB1BF"]
+# Status palette, semantic: red (cracked) -> amber (partial) -> blue (to do) -> greys (inert).
+STATUS_COLOR = {
+    "cracked": "D1495B", "partial": "E0A458", "to_crack": "4098D7",
+    "password_disabled": "829AB1", "no hash": "CBD5E0",
+}  # fmt: skip
+# Detail columns: left-align free text, center compact/coded columns (1-based indices).
+_LEFT_COLS = frozenset({3, 8, 10, 11, 15})  # BNAME, Password, Reference hash, Critical tcodes, Reason
+
+# openpyxl rejects these control characters in cell text.
+_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _clean(value: object) -> object:
+    if isinstance(value, str) and _ILLEGAL.search(value):
+        return _ILLEGAL.sub(lambda m: f"\\x{ord(m.group()):02x}", value)
+    return value
+
+
+def _style_header(ws: Worksheet, row: int, ncols: int) -> None:
+    _style_header_cells(ws, row, range(1, ncols + 1))
+
+
+def _style_header_cells(ws: Worksheet, row: int, cols) -> None:
+    for c in cols:
+        cell = ws.cell(row=row, column=c)
+        cell.font = HEADER_FONT
+        cell.fill = HEADER_FILL
+        cell.alignment = CENTER
+
+
+def _vcenter(ws: Worksheet) -> None:
+    """Center every populated cell vertically, keeping its horizontal alignment."""
+    for row in ws.iter_rows():
+        for cell in row:
+            if cell.value is not None:
+                a = cell.alignment
+                cell.alignment = Alignment(horizontal=a.horizontal, vertical="center", wrap_text=a.wrap_text)
+
+
+def _autofit(ws: Worksheet, widths: dict[int, int]) -> None:
+    for col, width in widths.items():
+        ws.column_dimensions[get_column_letter(col)].width = width
+
+
+def _safe_title(name: str, used: set[str]) -> str:
+    title = re.sub(r"[\[\]:*?/\\]", "-", name)[:31] or "Sheet"
+    base, i = title, 1
+    while title in used:
+        suffix = f"-{i}"
+        title = base[: 31 - len(suffix)] + suffix
+        i += 1
+    used.add(title)
+    return title
+
+
+def _detail_sheet(wb: Workbook, data: ReportData, sid: str, mandt: str, used: set[str]) -> None:
+    ws = wb.create_sheet(_safe_title(f"{sid}-{mandt}", used))
+    ws.append(DETAIL_COLUMNS)
+    _style_header(ws, 1, len(DETAIL_COLUMNS))
+    for r, row in enumerate(data.rows_for(sid, mandt), start=2):
+        ws.append([_clean(v) for v in row])
+        for c in range(1, len(DETAIL_COLUMNS) + 1):
+            cell = ws.cell(row=r, column=c)
+            cell.alignment = LEFT if c in _LEFT_COLS else CENTER
+            if r % 2 == 0:
+                cell.fill = ZEBRA_FILL
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(DETAIL_COLUMNS))}1"
+    _autofit(ws, {1: 6, 2: 7, 3: 20, 4: 13, 5: 10, 6: 8, 7: 11, 8: 18, 9: 7, 10: 22, 11: 24, 15: 40})
+
+
+def _summary_sheet(wb: Workbook, data: ReportData) -> None:
+    ws = wb.create_sheet("Summary", 0)
+    ws["A1"] = "Saperlipopette — USR02 analysis"
+    ws["A1"].font = TITLE_FONT
+    ws["A2"] = f"Generated {data.generated_at}"
+    ws["A2"].font = Font(italic=True, color="808080")
+    header_row = 4
+    cols = ["System", "Client", "Accounts", "Active", "Cracked", "Exploitable", "BCODE", "PASSCODE",
+            "x-issha-1024", "x-issha512-15000", "CODVN X"]  # fmt: skip
+    ws.append([]) if ws.max_row < header_row - 1 else None
+    for c, name in enumerate(cols, start=1):
+        ws.cell(row=header_row, column=c, value=name)
+    _style_header(ws, header_row, len(cols))
+    exploitable_by = {}
+    for s in data.scored:
+        key = (s.user.sid, s.user.mandt)
+        exploitable_by[key] = exploitable_by.get(key, 0) + (1 if s.exploitable else 0)
+    row = header_row + 1
+    for st in data.stats:
+
+        def hcount(variant_role_prefix: str, st=st) -> int:
+            return sum(
+                tot
+                for (k, v, _r), (tot, _c) in st.hashes.items()
+                if f"{k}:{v}".startswith(variant_role_prefix)
+            )
+
+        ws.cell(row=row, column=1, value=f"{st.sid}{('/' + st.label) if st.label else ''}")
+        ws.cell(row=row, column=2, value=st.mandt)
+        ws.cell(row=row, column=3, value=st.accounts)
+        ws.cell(row=row, column=4, value=st.active)
+        ws.cell(row=row, column=5, value=st.by_status.get("cracked", 0))
+        ws.cell(row=row, column=6, value=exploitable_by.get((st.sid, st.mandt), 0))
+        ws.cell(row=row, column=7, value=hcount("bcode:"))
+        ws.cell(row=row, column=8, value=hcount("passcode:"))
+        ws.cell(row=row, column=9, value=hcount("pwdsaltedhash:x-issha-1024"))
+        ws.cell(row=row, column=10, value=hcount("pwdsaltedhash:x-issha512-15000"))
+        ws.cell(row=row, column=11, value=st.by_status.get("password_disabled", 0))
+        # Helper column (M, hidden): unique "SID/client" label for the bar chart categories.
+        ws.cell(row=row, column=13, value=f"{st.sid}/{st.mandt}")
+        row += 1
+    last = row - 1
+    _autofit(ws, {1: 16, 2: 8, 3: 10, 4: 8, 5: 9, 6: 12, 7: 8, 8: 10, 9: 14, 10: 18, 11: 10})
+    ws.column_dimensions["M"].hidden = True
+
+    # Status breakdown helper table, tucked to the right of the summary table (cols N/O).
+    status_col = 14
+    ws.cell(row=header_row, column=status_col, value="Status")
+    ws.cell(row=header_row, column=status_col + 1, value="Accounts")
+    _style_header_cells(ws, header_row, (status_col, status_col + 1))
+    totals = {s: 0 for s in STATUSES}
+    for st in data.stats:
+        for k, v in st.by_status.items():
+            totals[k] = totals.get(k, 0) + v
+    sr = header_row + 1
+    slice_colors: list[str] = []
+    for status, n in totals.items():
+        if n:
+            ws.cell(row=sr, column=status_col, value=status)
+            ws.cell(row=sr, column=status_col + 1, value=n)
+            slice_colors.append(STATUS_COLOR.get(status, "6C6C6C"))
+            sr += 1
+    _autofit(ws, {status_col: 18, status_col + 1: 10})
+
+    # Charts below the tables. Explicit cm sizes (independent of the wide table
+    # columns); equal heights + same anchor row => tops and bottoms line up.
+    chart_row = last + 3
+    chart_h = 11  # cm
+    if last >= header_row + 1:
+        bar = BarChart()
+        bar.title = "Accounts vs cracked vs exploitable"
+        bar.type = "col"
+        bar.style = 10
+        bar.gapWidth = 60
+        bar.y_axis.majorGridlines.spPr = GraphicalProperties(ln=LineProperties(solidFill=GRIDLINE))
+        data_ref = Reference(ws, min_col=3, max_col=6, min_row=header_row, max_row=last)
+        cats = Reference(ws, min_col=13, max_col=13, min_row=header_row + 1, max_row=last)
+        bar.add_data(data_ref, titles_from_data=True)
+        bar.set_categories(cats)
+        for i, serie in enumerate(bar.series):
+            serie.graphicalProperties = GraphicalProperties(solidFill=PALETTE[i % len(PALETTE)])
+        bar.height, bar.width = chart_h, 17
+        ws.add_chart(bar, f"A{chart_row}")
+
+    if sr > header_row + 1:
+        pie = PieChart()
+        pie.title = "Accounts by status"
+        labels = Reference(ws, min_col=status_col, min_row=header_row + 1, max_row=sr - 1)
+        vals = Reference(ws, min_col=status_col + 1, min_row=header_row, max_row=sr - 1)
+        pie.add_data(vals, titles_from_data=True)
+        pie.set_categories(labels)
+        serie = pie.series[0]
+        for i, color in enumerate(slice_colors):
+            dp = DataPoint(idx=i)
+            dp.graphicalProperties = GraphicalProperties(solidFill=color)
+            serie.data_points.append(dp)
+        pie.height, pie.width = chart_h, 12
+        ws.add_chart(pie, f"J{chart_row}")
+
+
+def _codvn_sheet(wb: Workbook, data: ReportData) -> None:
+    ws = wb.create_sheet("CODVN")
+    codvns = sorted({c for st in data.stats for c in st.by_codvn})
+    header = ["System", "Client", *codvns]
+    ws.append(header)
+    _style_header(ws, 1, len(header))
+    for st in data.stats:
+        ws.append([f"{st.sid}{('/' + st.label) if st.label else ''}", st.mandt,
+                   *[st.by_codvn.get(c, 0) for c in codvns]])  # fmt: skip
+
+    # Accounts by the exact combination of password hashes they hold (any combination, not only the
+    # CODVN-canonical ones) — a BCODE+PWDSALTEDHASH account or a PWDSALTEDHASH-only account show here.
+    combos = sorted({c for st in data.stats for c in st.by_hash_combo})
+    if combos:
+        ws.append([])
+        title_row = ws.max_row + 1
+        ws.cell(row=title_row, column=1, value="Accounts by hash combination").font = TITLE_FONT
+        head_row = title_row + 1
+        combo_header = ["System", "Client", *combos]
+        for col, val in enumerate(combo_header, start=1):
+            ws.cell(row=head_row, column=col, value=val)
+        _style_header_cells(ws, head_row, range(1, len(combo_header) + 1))
+        for st in data.stats:
+            ws.append(
+                [f"{st.sid}{('/' + st.label) if st.label else ''}", st.mandt,
+                 *[st.by_hash_combo.get(c, 0) for c in combos]]  # fmt: skip
+            )
+    _autofit(ws, {1: 16, 2: 8})
+    _vcenter(ws)
+
+
+def _critical_sheet(wb: Workbook, data: ReportData) -> None:
+    ws = wb.create_sheet("Critical rights")
+    compromised = [s for s in data.scored if s.exploitable and s.critical]
+    tcodes = sorted({tc for s in compromised for tc in s.critical})
+    header = ["SID", "Client", "BNAME", "Score", *tcodes]
+    ws.append(header)
+    _style_header(ws, 1, len(header))
+    for s in compromised:
+        row = [s.user.sid, s.user.mandt, _clean(s.user.bname), s.score]
+        row += ["X" if tc in s.critical else "" for tc in tcodes]
+        ws.append(row)
+        for c in range(5, len(header) + 1):
+            ws.cell(row=ws.max_row, column=c).alignment = CENTER
+    if not compromised:
+        ws.append(["(no compromised account with critical transactions)"])
+    _autofit(ws, {1: 6, 2: 7, 3: 20, 4: 8})
+
+
+def _findings_sheet(wb: Workbook, data: ReportData) -> None:
+    ws = wb.create_sheet("Findings")
+    ws.append(["Severity", "Finding", "Count", "Details"])
+    _style_header(ws, 1, 4)
+    sev_fill = {
+        "critical": PatternFill("solid", fgColor="C1292E"),
+        "high": PatternFill("solid", fgColor="E0A458"),
+        "medium": PatternFill("solid", fgColor="F2C14E"),
+        "info": PatternFill("solid", fgColor="D6DEE7"),
+    }
+    for f in data.findings:
+        ws.append([f.severity, f.title, f.count, _clean(" | ".join(f.items))])
+        cell = ws.cell(row=ws.max_row, column=1)
+        if f.severity in sev_fill:
+            cell.fill = sev_fill[f.severity]
+            cell.font = Font(bold=True, color="FFFFFF" if f.severity == "critical" else "000000")
+        ws.cell(row=ws.max_row, column=4).alignment = Alignment(wrap_text=False)
+    _autofit(ws, {1: 10, 2: 48, 3: 7, 4: 120})
+
+
+def build_excel(data: ReportData, output: str | Path) -> Path:
+    wb = Workbook()
+    wb.remove(wb.active)  # drop the default sheet
+    _summary_sheet(wb, data)
+    _codvn_sheet(wb, data)
+    _critical_sheet(wb, data)
+    _findings_sheet(wb, data)
+    for name in ("Summary", "CODVN", "Critical rights", "Findings"):
+        _vcenter(wb[name])
+    used: set[str] = {"Summary", "CODVN", "Critical rights", "Findings"}
+    for sid, mandt in data.systems:
+        _detail_sheet(wb, data, sid, mandt, used)
+    path = Path(output)
+    wb.save(path)
+    return path

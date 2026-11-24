@@ -1,0 +1,594 @@
+"""Command-line interface (Typer)."""
+
+import sys
+from pathlib import Path
+from typing import Annotated, Optional
+
+import typer
+
+from saperlipopette import (
+    __version__,
+    db,
+    detect,
+    exporter,
+    history,
+    importer,
+    params,
+    potfile,
+    queries,
+    reportdata,
+    rights,
+    wordlists,
+)
+from saperlipopette.textio import read_text_file
+from saperlipopette.cracking import Tool
+from saperlipopette.hashes import ROLES, STATUSES, Role
+from saperlipopette.parsers.suim import SuimParseError
+from saperlipopette.parsers.usr02 import USR02_FORMATS, ParseError
+from saperlipopette.render import (
+    console,
+    error,
+    file_header,
+    info,
+    plan_header,
+    render_diff,
+    render_export,
+    render_params,
+    render_potfile,
+    render_stats,
+    render_suim,
+    success,
+    t,
+    users_table,
+    warn,
+)
+from saperlipopette.reports import build_excel, build_html
+
+WORDLIST_KINDS = ("cracked", "escalate", "context", "defaults")
+REPORT_KINDS = ("excel", "html")
+
+app = typer.Typer(
+    name="saperlipopette",
+    help="Exploit SAP USR02 dumps from authorized pentests: snapshots, hashes, cracking workflow, reports.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+workspace_app = typer.Typer(help="Manage workspaces (one SQLite file per client).", no_args_is_help=True)
+import_app = typer.Typer(help="Import SAP exports into the workspace.", no_args_is_help=True)
+hashes_app = typer.Typer(help="Export hashes for cracking.", no_args_is_help=True)
+app.add_typer(workspace_app, name="workspace")
+app.add_typer(import_app, name="import")
+app.add_typer(hashes_app, name="hashes")
+
+KNOWN_ERRORS = (db.WorkspaceError, ParseError, SuimParseError, importer.ImportFailure)
+
+
+class State:
+    workspace: Optional[str] = None
+
+
+state = State()
+
+
+def _version(value: bool) -> None:
+    if value:
+        console.print(f"saperlipopette {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def main_callback(
+    workspace: Annotated[
+        Optional[str],
+        typer.Option(
+            "--workspace",
+            "-w",
+            help=f"Workspace name (./workspaces/<name>.db) or path to a .db file. Env: {db.ENV_WORKSPACE}.",
+        ),
+    ] = None,
+    version: Annotated[
+        bool, typer.Option("--version", callback=_version, is_eager=True, help="Show the version.")
+    ] = False,
+) -> None:
+    state.workspace = workspace
+
+
+def _open():
+    path = db.resolve_path(state.workspace)
+    return path, db.connect(path)
+
+
+def _fail(exc: Exception) -> None:
+    error(str(exc))
+    raise typer.Exit(1)
+
+
+# --------------------------------------------------------------------------- workspace
+
+
+@workspace_app.command("create")
+def workspace_create(name: Annotated[str, typer.Argument(help="Workspace (client) name.")]) -> None:
+    """Create an empty workspace."""
+    try:
+        path = db.create_workspace(name)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    success(f"workspace created: {path}")
+
+
+@workspace_app.command("list")
+def workspace_list() -> None:
+    """List workspaces in ./workspaces/."""
+    paths = db.list_workspaces()
+    if not paths:
+        info("no workspace in ./workspaces/")
+        return
+    for p in paths:
+        console.print(t(f"{p.stem}  ({p})"))
+
+
+@workspace_app.command("info")
+def workspace_info(
+    name: Annotated[Optional[str], typer.Argument(help="Workspace name (defaults to --workspace).")] = None,
+) -> None:
+    """Show systems, clients and snapshots of a workspace."""
+    try:
+        path = db.resolve_path(name or state.workspace)
+        conn = db.connect(path)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    from rich.table import Table
+
+    console.print(t(f"Workspace: {path}", "bold"))
+    table = Table(header_style="bold")
+    for col in ("Import", "SID", "Label", "Client", "Accounts", "Format", "Source", "Imported at", "Current"):
+        table.add_column(col)
+    current = {r["id"] for r in conn.execute("SELECT id FROM current_imports")}
+    rows = conn.execute(
+        "SELECT i.*, s.sid, s.label FROM imports i JOIN systems s ON s.id = i.system_id"
+        " ORDER BY s.sid, i.mandt, i.id"
+    ).fetchall()
+    for r in rows:
+        table.add_row(
+            str(r["id"]), r["sid"], r["label"], r["mandt"], str(r["row_count"]), r["format"],
+            t(r["source_name"]), r["imported_at"], "yes" if r["id"] in current else "",
+        )  # fmt: skip
+    console.print(table)
+    cracks = conn.execute("SELECT COUNT(*) FROM cracks").fetchone()[0]
+    info(f"{len(rows)} snapshot(s), {cracks} crack(s) stored")
+
+
+# --------------------------------------------------------------------------- import usr02
+
+
+@import_app.command("usr02")
+def import_usr02(
+    file: Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True, help="USR02 export.")],
+    sid: Annotated[str, typer.Option("--sid", help="SAP system ID (3 characters).")],
+    mandant: Annotated[
+        Optional[str],
+        typer.Option("--mandant", "-m", help="Client. Required when the export has no MANDT column."),
+    ] = None,
+    label: Annotated[str, typer.Option("--label", help="Instance label (same SID, several systems).")] = "",
+    fmt: Annotated[
+        str, typer.Option("--format", "-f", help=f"auto, {', '.join(USR02_FORMATS)}.", case_sensitive=False)
+    ] = "auto",
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Show the diff, write nothing.")] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask for confirmation.")] = False,
+    force: Annotated[
+        bool, typer.Option("--force", help="Import even if an identical snapshot exists.")
+    ] = False,
+    max_rows: Annotated[int, typer.Option("--max-rows", help="Rows per diff section (0 = all).")] = 25,
+) -> None:
+    """Import a USR02 export (SE16, SE16N, SE17, SE17 tab-separated, CSV), format auto-detected."""
+    try:
+        _, conn = _open()
+        plans = importer.prepare_usr02_import(conn, file, sid, mandant, label, fmt)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    if plans:
+        file_header(plans[0])
+    for plan in plans:
+        plan_header(plan)
+        if plan.identical_to:
+            ident = plan.identical_to
+            msg = (
+                f"identical snapshot already imported on {ident['imported_at']} "
+                f"(import #{ident['id']}, {ident['source_name']})"
+            )
+            if not force:
+                warn(msg + ": skipped (use --force to import anyway)")
+                continue
+            warn(msg + ": importing anyway (--force)")
+        render_diff(plan.diff, max_rows)
+        if dry_run:
+            info("dry run: nothing written")
+            continue
+        if not yes:
+            if not sys.stdin.isatty():
+                _fail(importer.ImportFailure("non-interactive session: use --yes to confirm the import"))
+            if not typer.confirm(
+                f"Write snapshot {plan.sid} client {plan.mandt} ({plan.row_count} accounts)?"
+            ):
+                info("cancelled")
+                continue
+        import_id = importer.apply_import(conn, plan)
+        n_hashes = sum(1 for h in plan.hashes if h.value)
+        success(f"import #{import_id} written: {plan.row_count} account(s), {n_hashes} hash(es)")
+
+
+# --------------------------------------------------------------------------- import ush02
+
+
+@import_app.command("ush02")
+def import_ush02(
+    file: Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True, help="USH02 export.")],
+    sid: Annotated[str, typer.Option("--sid", help="SAP system ID (3 characters).")],
+    mandant: Annotated[
+        Optional[str], typer.Option("--mandant", "-m", help="Client (if the export has no MANDT).")
+    ] = None,
+    label: Annotated[str, typer.Option("--label", help="Instance label.")] = "",
+) -> None:
+    """Import USH02 (password change history). Previous hashes are added as 'history'."""
+    try:
+        _, conn = _open()
+        res = history.import_ush02(conn, file, sid, mandant, label)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    for w in res.warnings:
+        warn(w)
+    success(
+        f"USH02: {res.rows} row(s) read, {res.hashes_added} history hash(es) added to "
+        f"{res.accounts} account(s)"
+    )
+
+
+# --------------------------------------------------------------------------- import suim / params
+
+
+@import_app.command("suim")
+def import_suim_cmd(
+    files: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, help="SUIM export(s).")],
+    sid: Annotated[
+        Optional[str], typer.Option("--sid", help="Force/verify the SID (default: from header).")
+    ] = None,
+    mandant: Annotated[
+        Optional[str], typer.Option("--mandant", "-m", help="Force/verify the client.")
+    ] = None,
+    label: Annotated[str, typer.Option("--label", help="Instance label.")] = "",
+) -> None:
+    """Import SUIM exports (users authorized for a transaction). SID/client read from the header."""
+    try:
+        _, conn = _open()
+        for file in files:
+            res = rights.import_suim(conn, file, sid, mandant, label)
+            render_suim(file.name, res)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+
+
+@import_app.command("params")
+def import_params_cmd(
+    file: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="RZ11/RSPARAM export.")],
+    sid: Annotated[str, typer.Option("--sid", help="SAP system ID.")],
+    label: Annotated[str, typer.Option("--label", help="Instance label.")] = "",
+) -> None:
+    """Import password-policy parameters (RZ11/RSPARAM). Experimental: confirm against a real export."""
+    try:
+        _, conn = _open()
+        res = params.import_params(conn, file, sid, label)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    render_params(file.name, res)
+
+
+@import_app.command("auto")
+def import_auto(
+    files: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, help="Any SAP exports.")],
+    sid: Annotated[
+        Optional[str], typer.Option("--sid", help="SID (else inferred from a SUIM or params file).")
+    ] = None,
+    mandant: Annotated[
+        Optional[str],
+        typer.Option("--mandant", "-m", help="Client, for exports with no MANDT column (e.g. SE16N)."),
+    ] = None,
+    label: Annotated[str, typer.Option("--label", help="Instance label.")] = "",
+    fmt: Annotated[str, typer.Option("--format", "-f", help="USR02 format override.")] = "auto",
+    force: Annotated[bool, typer.Option("--force", help="Re-import identical USR02 snapshots.")] = False,
+) -> None:
+    """Import many files at once, auto-detecting each type (USR02, USH02, SUIM, params).
+
+    The client is read from the data (USR02/USH02) or the header (SUIM); params are system-wide.
+    SE16N and other exports that omit the MANDT column need --mandant. The SID is not stored in
+    USR02/USH02, so it is taken from --sid or inferred from a SUIM/params file in the same batch.
+    """
+    from rich.table import Table
+
+    try:
+        _, conn = _open()
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    tfs = {f: read_text_file(f) for f in files}
+    kinds = {f: detect.detect_import_kind(tf) for f, tf in tfs.items()}
+    eff_sid = sid or next((s for tf in tfs.values() if (s := detect.infer_sid(tf))), None)
+
+    # USR02 first so USH02/SUIM can match the current snapshot.
+    order = {"usr02": 0, "ush02": 1, "suim": 2, "params": 3, "unknown": 9}
+    rows: list[tuple[str, str, str]] = []
+    for f in sorted(files, key=lambda f: order.get(kinds[f], 9)):
+        kind = kinds[f]
+        try:
+            if kind == "usr02":
+                if not eff_sid:
+                    raise importer.ImportFailure("no SID found (pass --sid)")
+                plans = importer.prepare_usr02_import(conn, f, eff_sid, mandant, label, fmt)
+                stored, clients = 0, set()
+                for plan in plans:
+                    clients.add(plan.mandt)
+                    if plan.identical_to and not force:
+                        continue
+                    importer.apply_import(conn, plan)
+                    stored += plan.row_count
+                status = (
+                    f"{stored} account(s)" if stored else "identical snapshot, skipped"
+                ) + f" · client {', '.join(sorted(clients))}"
+            elif kind == "ush02":
+                if not eff_sid:
+                    raise importer.ImportFailure("no SID found (pass --sid)")
+                res = history.import_ush02(conn, f, eff_sid, mandant, label)
+                status = f"{res.hashes_added} history hash(es) → {res.accounts} account(s)"
+            elif kind == "suim":
+                res = rights.import_suim(conn, f, eff_sid, None, label)
+                what = (
+                    f"user {res.bname}: {res.row_count} tcode(s)"
+                    if res.bname
+                    else f"{res.tcode}: {res.row_count} user(s)"
+                )
+                status = f"{what} · client {res.mandt}"
+            elif kind == "params":
+                psid = eff_sid or detect.infer_sid(tfs[f], "params")
+                if not psid:
+                    raise importer.ImportFailure("no SID found (pass --sid)")
+                res = params.import_params(conn, f, psid, label)
+                status = f"{len(res.params)} param(s) · system-wide (no client)"
+            else:
+                status = "skipped (type not recognized)"
+        except KNOWN_ERRORS as exc:
+            status = f"ERROR: {exc}"
+        rows.append((f.name, kind, status))
+
+    table = Table(title=f"Auto-import · {len(files)} file(s) · SID {eff_sid or '?'}", header_style="bold")
+    table.add_column("File")
+    table.add_column("Type")
+    table.add_column("Result")
+    for name, kind, status in rows:
+        table.add_row(t(name), kind, t(status))
+    console.print(table)
+
+
+# --------------------------------------------------------------------------- potfile
+
+
+@app.command("potfile")
+def potfile_cmd(
+    files: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, help="Potfile(s).")],
+    fmt: Annotated[
+        str, typer.Option("--format", "-f", help="auto, hashcat, john.", case_sensitive=False)
+    ] = "auto",
+) -> None:
+    """Import hashcat and/or john potfiles. Cracks are stored by hash value."""
+    try:
+        _, conn = _open()
+        for file in files:
+            res = potfile.import_potfile(conn, file, fmt)
+            render_potfile(file.name, res)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+
+
+# --------------------------------------------------------------------------- hashes export
+
+
+@hashes_app.command("export")
+def hashes_export(
+    tool: Annotated[
+        str, typer.Option("--tool", help="hashcat, john or both.", case_sensitive=False)
+    ] = "both",
+    sid: Annotated[Optional[str], typer.Option("--sid", help="Only this SID.")] = None,
+    mandant: Annotated[Optional[str], typer.Option("--mandant", "-m", help="Only this client.")] = None,
+    role: Annotated[
+        Optional[list[str]],
+        typer.Option("--role", help=f"Restrict to role(s), repeatable: {', '.join(ROLES[:4])}."),
+    ] = None,
+) -> None:
+    """Export every non-empty, not-yet-cracked hash, one file per kind/variant/role."""
+    tools = {
+        "both": (Tool.HASHCAT, Tool.JOHN),
+        "hashcat": (Tool.HASHCAT,),
+        "john": (Tool.JOHN,),
+    }.get(tool.lower())
+    if tools is None:
+        _fail(ValueError(f"unknown tool {tool!r} (hashcat, john, both)"))
+    for r in role or []:
+        if r not in ROLES:
+            _fail(ValueError(f"unknown role {r!r} (expected: {', '.join(ROLES[:4])})"))
+    roles = tuple(Role(r) for r in role) if role else exporter.EXPORT_ROLES
+    try:
+        path, conn = _open()
+        res = exporter.export_hashes(conn, path, tools, sid, mandant, roles)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    render_export(res)
+
+
+# --------------------------------------------------------------------------- wordlist
+
+
+@app.command("wordlist")
+def wordlist_cmd(
+    kind: Annotated[str, typer.Argument(help=f"One of: {', '.join(WORDLIST_KINDS)}.")],
+    sid: Annotated[Optional[str], typer.Option("--sid", help="Only this SID.")] = None,
+    role: Annotated[
+        Optional[list[str]],
+        typer.Option("--role", help="For 'cracked': restrict to hashes of role(s)."),
+    ] = None,
+    user_passwords: Annotated[
+        bool, typer.Option("--user-passwords", help="Also write a BNAME:password file.")
+    ] = False,
+    hide_pwd: Annotated[
+        bool, typer.Option("--hide-pwd", help="Mask passwords (user:password file).")
+    ] = False,
+) -> None:
+    """Generate a wordlist: cracked, escalate, context or defaults."""
+    if kind not in WORDLIST_KINDS:
+        _fail(ValueError(f"unknown wordlist {kind!r} (expected: {', '.join(WORDLIST_KINDS)})"))
+    for r in role or []:
+        if r not in ROLES:
+            _fail(ValueError(f"unknown role {r!r}"))
+    try:
+        path, conn = _open()
+        if kind == "cracked":
+            roles = tuple(Role(r) for r in role) if role else None
+            res = wordlists.wordlist_cracked(conn, path, sid, roles)
+        elif kind == "escalate":
+            res = wordlists.wordlist_escalate(conn, path, sid)
+        elif kind == "context":
+            res = wordlists.wordlist_context(conn, path, sid)
+        else:
+            res = wordlists.wordlist_defaults(conn, path, sid)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    success(f"{kind}: {res.count} entr(ies) -> {res.path}")
+    for name, extra in res.extra.items():
+        info(f"  {name}: {extra}")
+    if user_passwords:
+        up = wordlists.export_user_passwords(conn, path, sid, hide_pwd)
+        success(f"user:password: {up.count} account(s) -> {up.path}")
+
+
+# --------------------------------------------------------------------------- users / stats / diff
+
+
+@app.command("users")
+def users_cmd(
+    sid: Annotated[Optional[str], typer.Option("--sid", help="Only this SID.")] = None,
+    mandant: Annotated[Optional[str], typer.Option("--mandant", "-m", help="Only this client.")] = None,
+    active_only: Annotated[bool, typer.Option("--active-only", help="Unlocked and within validity.")] = False,
+    dialog_only: Annotated[bool, typer.Option("--dialog-only", help="Dialog users (USTYP A) only.")] = False,
+    pwned_only: Annotated[bool, typer.Option("--pwned-only", help="Accounts with a known password.")] = False,
+    status: Annotated[
+        Optional[list[str]],
+        typer.Option("--status", "-s", help=f"Filter on status (repeatable): {', '.join(STATUSES)}."),
+    ] = None,
+    suspicious_names: Annotated[
+        bool,
+        typer.Option(
+            "--suspicious-names", help="Look-alike accounts and unusual names (leading space, invisible...)."
+        ),
+    ] = False,
+    anomalies: Annotated[
+        bool, typer.Option("--anomalies", help="Any anomaly: names (look-alikes...) or fields.")
+    ] = False,
+    hide_pwd: Annotated[bool, typer.Option("--hide-pwd", help="Mask passwords.")] = False,
+    limit: Annotated[int, typer.Option("--limit", help="Show at most N accounts (0 = all).")] = 0,
+) -> None:
+    """List accounts of the current snapshots with their status."""
+    for s in status or []:
+        if s not in STATUSES:
+            _fail(ValueError(f"unknown status {s!r} (expected: {', '.join(STATUSES)})"))
+    try:
+        _, conn = _open()
+        users = queries.filter_users(
+            queries.load_users(conn, sid, mandant),
+            active_only,
+            dialog_only,
+            pwned_only,
+            status,
+            suspicious_names,
+            anomalies,
+        )
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    total = len(users)
+    if limit:
+        users = users[:limit]
+    console.print(users_table(users, hide_pwd))
+    info(f"{len(users)} account(s) shown out of {total} matching")
+
+
+@app.command("stats")
+def stats_cmd(
+    sid: Annotated[Optional[str], typer.Option("--sid", help="Only this SID.")] = None,
+    mandant: Annotated[Optional[str], typer.Option("--mandant", "-m", help="Only this client.")] = None,
+) -> None:
+    """Statistics per system and client (current snapshots)."""
+    try:
+        _, conn = _open()
+        stats = queries.compute_stats(conn, sid, mandant)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    if not stats:
+        info("nothing imported yet")
+        return
+    render_stats(stats)
+
+
+@app.command("diff")
+def diff_cmd(
+    sid: Annotated[str, typer.Option("--sid", help="SID.")],
+    mandant: Annotated[str, typer.Option("--mandant", "-m", help="Client.")],
+    label: Annotated[str, typer.Option("--label", help="Instance label.")] = "",
+    from_id: Annotated[Optional[int], typer.Option("--from", help="Older import id.")] = None,
+    to_id: Annotated[Optional[int], typer.Option("--to", help="Newer import id.")] = None,
+    max_rows: Annotated[int, typer.Option("--max-rows", help="Rows per section (0 = all).")] = 25,
+) -> None:
+    """Diff two snapshots (default: the last two of this SID/client)."""
+    try:
+        _, conn = _open()
+        system_id = db.find_system(conn, importer.validate_sid(sid), label)
+        mandt = importer.validate_mandant(mandant)
+        if system_id is None:
+            raise importer.ImportFailure(f"unknown system {sid}{'/' + label if label else ''}")
+        if to_id is None:
+            last = importer.latest_import(conn, system_id, mandt or "")
+            if last is None:
+                raise importer.ImportFailure("no snapshot for this system/client")
+            to_id = last["id"]
+        if from_id is None:
+            prev = importer.latest_import(conn, system_id, mandt or "", before=to_id)
+            if prev is None:
+                raise importer.ImportFailure("only one snapshot: nothing to compare")
+            from_id = prev["id"]
+        diff = importer.diff_imports(conn, from_id, to_id)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    info(f"diff import #{from_id} -> #{to_id}")
+    render_diff(diff, max_rows)
+
+
+@app.command("report")
+def report_cmd(
+    kind: Annotated[str, typer.Argument(help="excel or html.")],
+    output: Annotated[Optional[Path], typer.Option("--output", "-o", help="Output file.")] = None,
+    sid: Annotated[Optional[str], typer.Option("--sid", help="Only this SID.")] = None,
+    mandant: Annotated[Optional[str], typer.Option("--mandant", "-m", help="Only this client.")] = None,
+    hide_pwd: Annotated[bool, typer.Option("--hide-pwd", help="Mask passwords.")] = False,
+) -> None:
+    """Generate the report: Excel (styled sheets + charts) or standalone offline HTML."""
+    if kind not in REPORT_KINDS:
+        _fail(ValueError(f"unknown report {kind!r} (expected: {', '.join(REPORT_KINDS)})"))
+    try:
+        path, conn = _open()
+        data = reportdata.assemble(conn, sid, mandant, hide_pwd=hide_pwd)
+        default = db.output_dir(path) / (f"report.{'xlsx' if kind == 'excel' else 'html'}")
+        out = output or default
+        out.parent.mkdir(parents=True, exist_ok=True)
+        built = build_excel(data, out) if kind == "excel" else build_html(data, out)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    success(f"{kind} report written: {built}")
+    info(f"{data.total_accounts} account(s), {data.total_cracked} cracked, {len(data.findings)} finding(s)")
+
+
+def main() -> None:
+    app()

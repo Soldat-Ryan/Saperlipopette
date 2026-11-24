@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "saperlipopette"
+version = "2.0.0.dev1"
+description = "Offline toolkit to exploit SAP USR02 dumps during authorized pentests: hash tracking, cracking workflow, rights cross-check, reporting."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [{ name = "Julia Couppey" }]
+keywords = ["sap", "pentest", "usr02", "hashcat", "john"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Security",
+]
+dependencies = [
+    "typer>=0.12",
+    "rich>=13.7",
+]
+
+[dependency-groups]
+# Installed by default by `uv sync` / `uv run` (not part of the published package).
+dev = [
+    "pytest>=8",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+saperlipopette = "saperlipopette.cli:main"
+
+[project.urls]
+Repository = "https://gitlab.com/Soldat-Ryan/saperlipopette"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/saperlipopette"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+src = ["src", "tests"]
+extend-exclude = ["legacy", "local"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+    "UP042",  # keep (str, Enum): the core must also run on 3.10 for local smoke tests
+    "RUF001", "RUF002", "RUF003",  # ambiguous unicode in strings/comments (FR SAP labels)
+    "B008",   # typer.Option() in defaults is the Typer idiom
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/saperlipopette/config.py" = ["E501"]  # built-in referential data table
+"src/saperlipopette/reports/html.py" = ["E501"]  # inline CSS/SVG markup
+"src/saperlipopette/cli.py" = ["UP007", "UP045"]  # Typer needs Optional[...] for some versions
