@@ -622,6 +622,10 @@ def users_cmd(
     anomalies: Annotated[
         bool, typer.Option("--anomalies", help="Any anomaly: names (look-alikes...) or fields.")
     ] = False,
+    unsafe_salt: Annotated[
+        bool,
+        typer.Option("--unsafe-salt", help="BCODE/PASSCODE not exportable (BNAME unusable as salt)."),
+    ] = False,
     hide_pwd: Annotated[bool, typer.Option("--hide-pwd", help="Mask passwords.")] = False,
     limit: Annotated[int, typer.Option("--limit", help="Show at most N accounts (0 = all).")] = 0,
 ) -> None:
@@ -639,6 +643,7 @@ def users_cmd(
             status,
             suspicious_names,
             anomalies,
+            unsafe_salt,
         )
     except KNOWN_ERRORS as exc:
         _fail(exc)

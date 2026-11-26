@@ -91,6 +91,24 @@ class UserView:
         return bool(self.name_flags or self.lookalike_of)
 
     @property
+    def unsafe_salt_reason(self) -> str:
+        """Why this account's BCODE/PASSCODE can't be exported to hashcat/john (BNAME is the salt), or ''."""
+        from saperlipopette.cracking import salt_is_safe
+
+        if salt_is_safe(self.bname):
+            return ""
+        if not any(h.value and h.kind in (Kind.BCODE, Kind.PASSCODE) for h in self.hashes):
+            return ""
+        bn = self.bname
+        if bn[:1] == " ":
+            return "leading space in BNAME"
+        if "$" in bn or ":" in bn:
+            return "$ or : in BNAME"
+        if any(not (0x21 <= ord(c) <= 0x7E) for c in bn):
+            return "non-ASCII/control chars in BNAME"
+        return "BNAME unusable as salt"
+
+    @property
     def has_anomaly(self) -> bool:
         return self.suspicious_name or bool(self.anomalies)
 
@@ -200,6 +218,7 @@ def filter_users(
     statuses: Iterable[str] | None = None,
     suspicious_names: bool = False,
     anomalies: bool = False,
+    unsafe_salt: bool = False,
 ) -> list[UserView]:
     wanted = {Status(s) for s in statuses} if statuses else None
     out = []
@@ -215,6 +234,8 @@ def filter_users(
         if suspicious_names and not u.suspicious_name:
             continue
         if anomalies and not u.has_anomaly:
+            continue
+        if unsafe_salt and not u.unsafe_salt_reason:
             continue
         out.append(u)
     # look-alikes first: the most valuable oddity in a pentest

@@ -85,7 +85,7 @@ saperlipopette diff --sid PRD --mandant 310            # last two snapshots
 | `hashes export [--tool hashcat\|john\|both] [--sid] [--mandant] [--role R]...` | Export uncracked hashes, one file per kind/variant/role, with suggested commands. |
 | `wordlist cracked\|escalate\|context\|defaults [--sid] [--role R]... [--user-passwords] [--hide-pwd]` | Generate wordlists. |
 | `report excel\|html [--output] [--sid] [--mandant] [--hide-pwd]` | Generate the Excel or standalone HTML report. |
-| `users [--sid] [--mandant] [--active-only] [--dialog-only] [--pwned-only] [--status S]... [--suspicious-names] [--anomalies] [--hide-pwd] [--limit N]` | Accounts of the current snapshots with anomalies, status, lock, validity and reason (look-alikes first). |
+| `users [--sid] [--mandant] [--active-only] [--dialog-only] [--pwned-only] [--status S]... [--suspicious-names] [--anomalies] [--unsafe-salt] [--hide-pwd] [--limit N]` | Accounts of the current snapshots with anomalies, status, lock, validity and reason (look-alikes first). |
 | `stats [--sid] [--mandant]` | Counters per system/client: statuses, CODVN, user types, hashes per kind/variant/role, and accounts per **exact hash combination**. |
 | `diff --sid SID --mandant 100 [--label] [--from ID --to ID]` | Diff two snapshots (default: last two). |
 

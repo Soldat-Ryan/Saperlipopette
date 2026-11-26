@@ -183,6 +183,9 @@ def users_table(users: Iterable[UserView], hide_pwd: bool = False) -> Table:
         if st.known_prefix:
             pwd = mask_password(st.known_prefix, hide_pwd) + "…"
         ustyp = u.fields.get("USTYP") or ""
+        reasons = list(u.reasons)
+        if u.unsafe_salt_reason:
+            reasons.append(f"hash not exportable: {u.unsafe_salt_reason}")
         table.add_row(
             t(u.system),
             t(u.mandt),
@@ -197,7 +200,7 @@ def users_table(users: Iterable[UserView], hide_pwd: bool = False) -> Table:
             t("locked" if u.state.locked else "unlocked", "red" if u.state.locked else "green"),
             t(u.state.validity, "" if u.state.validity == "valid" else "red"),
             t(u.fields.get("TRDAT") or "-"),
-            t("; ".join(u.reasons), "dim"),
+            t("; ".join(reasons), "dim"),
         )
     return table
 
