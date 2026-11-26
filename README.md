@@ -68,6 +68,7 @@ saperlipopette diff --sid PRD --mandant 310            # last two snapshots
 | Command | Purpose |
 |---|---|
 | `workspace create\|list\|info [<name>]` | Manage workspaces (`./workspaces/<name>.db`). |
+| `import auto <file>... [--sid] [--mandant] [--format auto] [--force]` | Import many files at once, type auto-detected (USR02/USH02/SUIM/params); SID and client resolved per file, asked when missing. |
 | `import usr02 <file> --sid SID [--mandant 100] [--label prod] [--format auto] [--dry-run] [--yes] [--force]` | Import a USR02 export, one snapshot per client. |
 | `import ush02 <file> --sid SID [--mandant 100] [--label]` | Import USH02 (password change history); previous hashes become `history`. |
 | `import suim <file>... [--sid] [--mandant] [--label]` | Import SUIM exports (users authorized for a transaction). |
@@ -84,6 +85,11 @@ Global option: `--workspace/-w <name or path.db>` (env `SAPERLIPOPETTE_WORKSPACE
 the only workspace present in `./workspaces/` is used.
 
 See [`RULES.md`](RULES.md) for what the statuses, CODVN, roles and findings mean.
+
+**Bulk import.** `import auto` takes many files (`import auto exports/*`) and auto-detects each
+type. A batch may mix systems (prod, preprod, dev): the SID is read from a SUIM/params header when
+present, and asked per file otherwise (USR02/USH02 do not carry it); exports with no MANDT (SE16N)
+are asked for the client. A non-interactive run errors on a missing SID/client instead of prompting.
 
 ## Supported exports
 
