@@ -215,11 +215,11 @@ def render_export(result) -> None:
             info(f"{result.skipped_cracked} hash(es) skipped (already cracked)")
         return
     table = Table(title="Exported hash files", header_style="bold")
-    for col in ("File", "Kind", "Variant", "Role", "Hashes", "hashcat -m", "john --format"):
+    for col in ("File", "Kind", "Variant", "Hashes", "hashcat -m", "john --format"):
         table.add_column(col, justify="right" if col == "Hashes" else "left", overflow="fold")
-    for hf in sorted(result.files, key=lambda f: (f.kind.value, f.variant, f.role.value, f.tool.value)):
+    for hf in sorted(result.files, key=lambda f: (f.kind.value, f.variant, f.tool.value if f.tool else "")):
         table.add_row(
-            t(hf.path.name), hf.kind.value, hf.variant, hf.role.value, str(hf.count),
+            t(hf.path.name), hf.kind.value, hf.variant or "-", str(hf.count),
             t(hf.mode.hashcat or "-"), t(hf.mode.john or "-"),
         )  # fmt: skip
     console.print(table)

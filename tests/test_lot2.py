@@ -85,7 +85,7 @@ def test_john_potfile_format(loaded, tmp_path):
     assert "FCODE" in res.accounts_newly_cracked
 
 
-def test_export_separates_roles_and_skips_cracked(loaded, tmp_path, monkeypatch):
+def test_export_consolidated_and_skips_cracked(loaded, tmp_path, monkeypatch):
     conn = loaded
     db_path = tmp_path / "ws.db"
     # crack DDIC's reference so it is excluded from the export
@@ -94,29 +94,40 @@ def test_export_separates_roles_and_skips_cracked(loaded, tmp_path, monkeypatch)
                  "('pwdsaltedhash', ?, 'x', 't', 'now')", (ddic,))  # fmt: skip
     res = exporter.export_hashes(conn, db_path, (Tool.HASHCAT,))
     assert res.skipped_cracked >= 1
-    kinds_roles = {(hf.kind.value, hf.role.value) for hf in res.files}
-    assert ("pwdsaltedhash", "reference") in kinds_roles
-    assert ("bcode", "stale") in kinds_roles  # STALE_BC
-    assert ("ocod", "history") in kinds_roles
-    # every file exists and the suggested commands mention hashcat modes
+    # consolidated: one file per kind (roles merged); at least these kinds appear
+    kinds = {hf.kind.value for hf in res.files}
+    assert {"bcode", "pwdsaltedhash"} <= kinds
     for hf in res.files:
         assert hf.path.is_file() and hf.count > 0
     assert any("-m 10300" in c for c in res.commands())
-    ddic_lines = []
+    # the STALE BCODE (role stale) is merged into the bcode export...
+    stale = stored_hash(conn, "STALE_BC", "bcode", role="stale")
+    bcode_lines = []
+    for hf in res.files:
+        if hf.kind.value == "bcode":
+            bcode_lines += hf.path.read_text().splitlines()
+    assert any(stale in ln for ln in bcode_lines)
+    # ...and the cracked DDIC reference is not re-exported
+    pwd_lines = []
     for hf in res.files:
         if hf.kind.value == "pwdsaltedhash":
-            ddic_lines += hf.path.read_text().splitlines()
-    assert ddic not in ddic_lines  # cracked hash not re-exported
+            pwd_lines += hf.path.read_text().splitlines()
+    assert ddic not in pwd_lines
 
 
-def test_export_role_filter_and_x_issha512_note(loaded, tmp_path):
+def test_export_role_filter_and_x_issha512(loaded, tmp_path):
     conn = loaded
     db_path = tmp_path / "ws.db"
     res = exporter.export_hashes(conn, db_path, (Tool.JOHN,), roles=(Role.REFERENCE,))
-    assert {hf.role for hf in res.files} == {Role.REFERENCE}
-    # SVC_BATCH uses {x-isSHA512, 15000}: john only, hashcat mode is None
+    # role filter: the STALE BCODE must be absent when only references are exported
+    stale = stored_hash(conn, "STALE_BC", "bcode", role="stale")
+    all_lines = []
+    for hf in res.files:
+        all_lines += hf.path.read_text().splitlines()
+    assert not any(stale in ln for ln in all_lines)
+    # x-issha512 keeps its own file (one per variant), with hashcat mode 35000 / john saph
     svc = [hf for hf in res.files if hf.variant == "x-issha512-15000"]
-    assert svc and svc[0].mode.hashcat == "35000" and svc[0].mode.john == "saph"
+    assert svc and svc[0].mode.hashcat == "35000" and svc[0].mode.john == "saph" and svc[0].tool is None
 
 
 def test_unsafe_salt_goes_unreported_only_for_bad_names(loaded, tmp_path):

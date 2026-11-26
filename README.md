@@ -142,7 +142,7 @@ parser never crashes and surfaces each of these as a pentest signal; see
 
 ```sh
 saperlipopette import usr02 PRD-SE17-USR02.txt --sid PRD --yes
-saperlipopette hashes export --sid PRD            # -> workspaces/<ws>/PRD-<MANDT>/hashes/
+saperlipopette hashes export --sid PRD            # -> workspaces/<ws>/PRD/hashes/ (clients merged)
 # crack with the suggested commands, then:
 saperlipopette potfile ~/.local/share/hashcat/hashcat.potfile john.pot
 saperlipopette users --sid PRD --pwned-only
@@ -150,9 +150,10 @@ saperlipopette wordlist cracked --sid PRD         # feed back as a wordlist
 saperlipopette wordlist escalate --sid PRD        # BCODE partials -> case variants (+ rules)
 ```
 
-- **One file per `(SID-MANDT, tool, kind, variant, role)`**, so you can prioritize: crack the
-  `reference` files first, then `support`/`stale`/`history`. `--role` restricts the export. By
-  default every non-empty, not-yet-cracked hash is exported.
+- **Consolidated per SID** — clients (mandants) and roles are merged, because cracks are matched
+  back by hash value so nothing is lost. **BCODE/PASSCODE**: one file per tool (the BNAME is the
+  salt). **PWDSALTEDHASH**: one file per variant, shared by hashcat and john (the salt is embedded).
+  `--role reference` restricts to the reference hashes when you want to prioritize.
 - **Modes**: BCODE → hashcat `7700` / john `sapb` (`7701` for a partial RFC_READ_TABLE hash);
   PASSCODE → `7800` / `sapg` (`7801` partial); PWDSALTEDHASH `{x-issha,1024}` → `10300` / `saph`;
   `{x-isSHA512,15000}` → hashcat `35000` (recent build required) / john `saph`. Suggested commands
