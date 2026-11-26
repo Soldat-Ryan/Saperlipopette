@@ -81,7 +81,7 @@ saperlipopette diff --sid PRD --mandant 310            # last two snapshots
 | `import ush02 <file> --sid SID [--mandant 100] [--label]` | Import USH02 (password change history); previous hashes become `history`. |
 | `import suim <file>... [--sid] [--mandant] [--label]` | Import SUIM exports (users authorized for a transaction). |
 | `import params <file> --sid SID [--label]` | Import password-policy parameters (RZ11/RSPARAM, experimental). |
-| `potfile <file>... [--format auto\|hashcat\|john]` | Import hashcat/john potfiles; cracks stored by hash value. |
+| `potfile [<file>...] [--format auto\|hashcat\|john]` | Import hashcat/john potfiles; with no path, the standard hashcat/john potfiles found on the system. Cracks stored by hash value. |
 | `hashes export [--tool hashcat\|john\|both] [--sid] [--mandant] [--role R]...` | Export uncracked hashes, one file per kind/variant/role, with suggested commands. |
 | `wordlist cracked\|escalate\|context\|defaults [--sid] [--role R]... [--user-passwords] [--hide-pwd]` | Generate wordlists. |
 | `report excel\|html [--output] [--sid] [--mandant] [--hide-pwd]` | Generate the Excel or standalone HTML report. |
