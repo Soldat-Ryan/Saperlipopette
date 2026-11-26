@@ -58,7 +58,7 @@ def import_ush02(
     sid = validate_sid(sid)
     mandant = validate_mandant(mandant)
     tf = read_text_file(path)
-    parsed = parse_usr02(tf)  # USH02 shares the USR02 layouts
+    parsed = parse_usr02(tf, expected_table="USH02")  # USH02 shares the USR02 layouts
     result = Ush02Result(rows=len(parsed.rows))
 
     system_id = db.find_system(conn, sid, label)

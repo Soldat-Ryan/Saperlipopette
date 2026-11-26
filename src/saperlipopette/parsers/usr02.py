@@ -144,8 +144,6 @@ def _apply_title(result: ParseResult, pairs: dict[str, str]) -> None:
             digits = re.sub(r"[^\d]", "", value)
             if digits:
                 result.announced_count = int(digits)
-    if result.table and result.table.upper() != "USR02":
-        result.warnings.append(f"Table name in header is {result.table!r}, expected USR02")
 
 
 # --------------------------------------------------------------------------- detection
@@ -179,7 +177,7 @@ def detect_usr02_format(lines: list[str]) -> str:
     raise ParseError("unknown USR02 export format (use --format to force one)")
 
 
-def parse_usr02(tf: TextFile, fmt: str = "auto") -> ParseResult:
+def parse_usr02(tf: TextFile, fmt: str = "auto", expected_table: str = "USR02") -> ParseResult:
     lines = tf.lines
     fmt = (fmt or "auto").lower()
     if fmt == "auto":
@@ -196,6 +194,8 @@ def parse_usr02(tf: TextFile, fmt: str = "auto") -> ParseResult:
         result = _parse_se17_tsv(lines)
     else:
         result = _parse_csv(tf.text, lines)
+    if result.table and result.table.upper() != expected_table.upper():
+        result.warnings.append(f"Table name in header is {result.table!r}, expected {expected_table}")
     _apply_margins(result)
     if result.repaired:
         result.warnings.append(

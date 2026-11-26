@@ -490,15 +490,29 @@ def import_auto(
 
 @app.command("potfile")
 def potfile_cmd(
-    files: Annotated[list[Path], typer.Argument(exists=True, dir_okay=False, help="Potfile(s).")],
+    files: Annotated[
+        Optional[list[Path]],
+        typer.Argument(help="Potfile(s). Default: the hashcat/john potfiles present on this system."),
+    ] = None,
     fmt: Annotated[
         str, typer.Option("--format", "-f", help="auto, hashcat, john.", case_sensitive=False)
     ] = "auto",
 ) -> None:
-    """Import hashcat and/or john potfiles. Cracks are stored by hash value."""
+    """Import hashcat and/or john potfiles. Cracks are stored by hash value.
+
+    With no path given, imports the standard hashcat and john potfiles that exist on this system.
+    """
+    if not files:
+        files = [p for p in potfile.default_potfile_paths() if p.exists()]
+        if not files:
+            cands = ", ".join(str(p) for p in potfile.default_potfile_paths())
+            _fail(db.WorkspaceError(f"no potfile given and none found at: {cands}"))
+        info("using default potfile(s): " + ", ".join(str(f) for f in files))
     try:
         _, conn = _open()
         for file in files:
+            if not file.exists():
+                _fail(db.WorkspaceError(f"potfile not found: {file}"))
             res = potfile.import_potfile(conn, file, fmt)
             render_potfile(file.name, res)
     except KNOWN_ERRORS as exc:

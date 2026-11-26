@@ -37,6 +37,17 @@ def _stored_hash_values(conn: sqlite3.Connection) -> dict[str, set[str]]:
     return out
 
 
+def default_potfile_paths() -> list[Path]:
+    """Standard hashcat/john potfile locations (existence is not checked here)."""
+    home = Path.home()
+    return [
+        home / ".local/share/hashcat/hashcat.potfile",
+        home / ".hashcat/hashcat.potfile",
+        Path("hashcat.potfile"),
+        home / ".john/john.pot",
+    ]
+
+
 def import_potfile(
     conn: sqlite3.Connection, path: str | Path, tool: str = "auto", source: str | None = None
 ) -> PotfileResult:

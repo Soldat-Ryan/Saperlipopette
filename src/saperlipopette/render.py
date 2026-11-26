@@ -227,7 +227,7 @@ def render_export(result) -> None:
         warn(f"{n} {kind}/{variant} hash(es) not exported: BNAME unusable as a salt (see .unsafe handling)")
     notes = {hf.mode.note for hf in result.files if hf.mode.note}
     for note in sorted(notes):
-        info(note)
+        warn(note)
     if result.commands():
         console.print(Text("\nSuggested commands:", style="bold"))
         for cmd in result.commands():

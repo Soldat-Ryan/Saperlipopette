@@ -125,6 +125,15 @@ position: technical names (`BNAME`), names truncated by SE17 (`PWDST` → `PWDST
 snapshot per client; `--mandant` keeps only one). Without `MANDT`, `--mandant` is mandatory.
 Nothing is ever deduced from the file name.
 
+### Producing the exports
+
+- **USR02** / **USH02** (logon records / their change history): SE16 or SE17 on the table, then
+  download the list. USH02 is imported with `import ush02`; its hashes become `history`.
+- **Password policy** (`import params`): run report **RSPARAM** (or **RSPFPAR**) via SA38 — or read
+  the values in RZ11 — and export the list.
+- **Format:** each of these supports **Unconverted** and **Text with tabs** — **prefer Unconverted**,
+  it is the most robust.
+
 Real exports are messy — corrupted `BNAME`s, look-alike accounts, out-of-domain field values. The
 parser never crashes and surfaces each of these as a pentest signal; see
 [`RULES.md` §10 *Data integrity*](RULES.md#10-data-integrity).
