@@ -75,7 +75,7 @@ saperlipopette diff --sid PRD --mandant 310            # last two snapshots
 
 | Command | Purpose |
 |---|---|
-| `workspace create\|list\|info\|delete [<name>] [--yes]` | Manage workspaces; `delete` removes the `.db` **and** the output folder (hashes, wordlists, reports) — irreversible. |
+| `workspace create\|list\|use\|info\|delete [<name>] [--yes]` | Manage workspaces. `use <name>` sets the active one (`./workspaces/.current`); `delete` removes the `.db` **and** its output folder — irreversible. |
 | `import auto <file>... [--sid] [--mandant] [--format auto] [--force]` | Import many files at once, type auto-detected (USR02/USH02/SUIM/params); SID and client resolved per file, asked when missing. |
 | `import usr02 <file> --sid SID [--mandant 100] [--label prod] [--format auto] [--dry-run] [--yes] [--force]` | Import a USR02 export, one snapshot per client. |
 | `import ush02 <file> --sid SID [--mandant 100] [--label]` | Import USH02 (password change history); previous hashes become `history`. |
@@ -89,8 +89,9 @@ saperlipopette diff --sid PRD --mandant 310            # last two snapshots
 | `stats [--sid] [--mandant]` | Counters per system/client: statuses, CODVN, user types, hashes per kind/variant/role, and accounts per **exact hash combination**. |
 | `diff --sid SID --mandant 100 [--label] [--from ID --to ID]` | Diff two snapshots (default: last two). |
 
-Global option: `--workspace/-w <name or path.db>` (env `SAPERLIPOPETTE_WORKSPACE`). Without it,
-the only workspace present in `./workspaces/` is used.
+Global option: `--workspace/-w <name or path.db>` (env `SAPERLIPOPETTE_WORKSPACE`). Without it, the
+active workspace set by `workspace use` (`./workspaces/.current`) is used, else the only one present
+in `./workspaces/`.
 
 See [`RULES.md`](RULES.md) for what the statuses, CODVN, roles and findings mean.
 

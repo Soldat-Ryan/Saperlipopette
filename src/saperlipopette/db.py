@@ -18,6 +18,7 @@ from saperlipopette.columns import INT_FIELDS, USER_FIELDS
 SCHEMA_VERSION = 1
 ENV_WORKSPACE = "SAPERLIPOPETTE_WORKSPACE"
 DEFAULT_DIR = Path("workspaces")
+CURRENT_FILE = ".current"  # persistent active-workspace pointer under workspaces/
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
@@ -160,13 +161,19 @@ def resolve_path(workspace: str | None, base_dir: Path = DEFAULT_DIR) -> Path:
         if value.endswith(".db") or os.sep in value or "/" in value:
             return Path(value).expanduser()
         return base_dir / f"{validate_name(value)}.db"
+    current = get_current(base_dir)
+    if current and (base_dir / f"{current}.db").exists():
+        return base_dir / f"{current}.db"
     existing = sorted(base_dir.glob("*.db")) if base_dir.is_dir() else []
     if len(existing) == 1:
         return existing[0]
     if not existing:
         raise WorkspaceError("no workspace: create one with 'saperlipopette workspace create <name>'")
     names = ", ".join(p.stem for p in existing)
-    raise WorkspaceError(f"several workspaces ({names}): choose one with --workspace/-w or ${ENV_WORKSPACE}")
+    raise WorkspaceError(
+        f"several workspaces ({names}): pick one with 'workspace use <name>', --workspace/-w "
+        f"or ${ENV_WORKSPACE}"
+    )
 
 
 def output_dir(db_path: Path) -> Path:
@@ -231,6 +238,32 @@ def delete_workspace(db_path: Path) -> tuple[Path, Path | None]:
         if side.exists():
             side.unlink()
     return db_path, removed_out
+
+
+def get_current(base_dir: Path = DEFAULT_DIR) -> str | None:
+    """The active workspace name stored in ``workspaces/.current``, or ``None``."""
+    f = base_dir / CURRENT_FILE
+    if not f.exists():
+        return None
+    name = f.read_text(encoding="utf-8").strip()
+    try:
+        return validate_name(name) if name else None
+    except WorkspaceError:
+        return None
+
+
+def set_current(name: str, base_dir: Path = DEFAULT_DIR) -> None:
+    validate_name(name)
+    if not (base_dir / f"{name}.db").exists():
+        raise WorkspaceError(f"workspace not found: {base_dir / (name + '.db')}")
+    base_dir.mkdir(parents=True, exist_ok=True)
+    (base_dir / CURRENT_FILE).write_text(name + "\n", encoding="utf-8")
+
+
+def clear_current(base_dir: Path = DEFAULT_DIR) -> None:
+    f = base_dir / CURRENT_FILE
+    if f.exists():
+        f.unlink()
 
 
 def get_or_create_system(conn: sqlite3.Connection, sid: str, label: str = "") -> int:

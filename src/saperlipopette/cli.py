@@ -123,8 +123,26 @@ def workspace_list() -> None:
     if not paths:
         info("no workspace in ./workspaces/")
         return
+    current = db.get_current()
     for p in paths:
-        console.print(t(f"{p.stem}  ({p})"))
+        mark = "*" if p.stem == current else " "
+        console.print(t(f"{mark} {p.stem}  ({p})"))
+
+
+@workspace_app.command("use")
+def workspace_use(
+    name: Annotated[Optional[str], typer.Argument(help="Workspace to activate (omit to show it).")] = None,
+) -> None:
+    """Set (or show) the active workspace, stored in ./workspaces/.current."""
+    if name is None:
+        current = db.get_current()
+        info(f"current workspace: {current}" if current else "no current workspace set")
+        return
+    try:
+        db.set_current(name)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    success(f"current workspace: {name}")
 
 
 @workspace_app.command("info")
@@ -189,6 +207,8 @@ def workspace_delete(
         removed_db, removed_out = db.delete_workspace(path)
     except KNOWN_ERRORS as exc:
         _fail(exc)
+    if db.get_current() == path.stem:
+        db.clear_current()
     msg = f"workspace deleted: {removed_db}"
     if removed_out:
         msg += f" (+ {removed_out}/)"

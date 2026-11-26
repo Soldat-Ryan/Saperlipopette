@@ -84,3 +84,14 @@ def test_workspace_delete(run, tmp_path):
     assert r.exit_code == 0, r.output
     assert not (tmp_path / "workspaces" / "todelete.db").exists()
     assert not out.exists()
+
+
+def test_workspace_use(run):
+    run("workspace", "create", "w1")
+    run("workspace", "create", "w2")
+    assert run("workspace", "info").exit_code == 1  # ambiguous: no selection
+    assert run("workspace", "use", "w1").exit_code == 0
+    r = run("workspace", "info")
+    assert r.exit_code == 0 and "w1" in r.output
+    r = run("workspace", "list")
+    assert "*" in r.output and "w1" in r.output
