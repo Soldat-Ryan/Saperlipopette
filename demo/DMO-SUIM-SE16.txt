@@ -1,0 +1,19 @@
+﻿08.10.2016                     Dynamic List Display                            1
+--------------------------------------------------------------------------------
+Number of Users Selected:  7
+
+System              DMO  Client  100  Checked by   SAP*    08.10.2016  16:46:00
+
+Selection Criteria:
+Transaction Code         SE16
+--------------------------------------------------------------
+|  User name|Long name|Group|Locked|User Type      |Ref. User|
+--------------------------------------------------------------
+|  Z_BASIS_ADM|full Z_BASIS_ADM|SUPER|      |A Dialog       |         |
+|  J.MARTIN |full J.MARTIN|SUPER|      |A Dialog       |         |
+|  P.DURAND |full P.DURAND|SUPER|      |A Dialog       |         |
+|  DDIC     |full DDIC|SUPER|      |A Dialog       |         |
+|  USER0007 |full USER0007|SUPER|      |A Dialog       |         |
+|  USER0042 |full USER0042|SUPER|      |A Dialog       |         |
+|  C.PETIT  |full C.PETIT|SUPER|      |A Dialog       |         |
+--------------------------------------------------------------

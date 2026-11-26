@@ -1,0 +1,9 @@
+Profile parameters (RSPARAM)
+
+login/password_downwards_compatibility                 0          0
+login/password_expiration_time                        90         90
+login/password_max_idle_initial                       14         14
+login/password_max_idle_productive                   180        180
+login/min_password_lng                                 8          8
+login/password_logon_usage                             1          1
+login/disable_password_logon                           0          0

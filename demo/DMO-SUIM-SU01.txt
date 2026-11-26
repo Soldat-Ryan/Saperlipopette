@@ -1,0 +1,14 @@
+﻿26.01.2026                 Edition de liste dynamique                 1
+--------------------------------------------------------------------------------
+Utilisateurs par critères de sél. complexe (3 entrées sélectionnées)
+
+Système (mandant) DMO ( 100 ) Contrôlé par TESTER Contrôlé le 26.01.2026 10:00:00
+Critères pour rôles/profils
+ - Code transaction  SU01
+-------------------------------------------------------------------------
+|  Utilisateur |Nom complet                   |Groupe   |Type           |
+-------------------------------------------------------------------------
+|  Z_BASIS_ADM|full name Z_BASIS_ADM         |GRP      |A Dial.        |
+|  SAP*       |full name SAP*                |GRP      |A Dial.        |
+|  USER0042   |full name USER0042            |GRP      |A Dial.        |
+-------------------------------------------------------------------------

@@ -1,0 +1,16 @@
+﻿26.01.2026                 Edition de liste dynamique                 1
+--------------------------------------------------------------------------------
+Nbre utilisateurs sélectionnés:  4
+
+Système                 DMO  Mandant  100  Vérifié par   TESTER    26.01.2026  10:00:00
+
+Critères de sélection :
+Code de transaction          SM49
+-------------------------------------------------------------------------
+|  Utilisateur |Nom complet                   |Groupe   |Type           |
+-------------------------------------------------------------------------
+|  Z_BASIS_ADM|full name Z_BASIS_ADM         |GRP      |A Dial.        |
+|  SAP*       |full name SAP*                |GRP      |A Dial.        |
+|  DDIC       |full name DDIC                |GRP      |A Dial.        |
+|  SMD_ADMIN  |full name SMD_ADMIN           |GRP      |A Dial.        |
+-------------------------------------------------------------------------

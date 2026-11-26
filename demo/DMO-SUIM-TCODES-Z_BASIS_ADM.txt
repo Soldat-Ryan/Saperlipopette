@@ -1,0 +1,25 @@
+﻿08.10.2016                     Dynamic List Display                            1
+--------------------------------------------------------------------------------
+Number of transactions selected:   13
+
+System              DMO  Client  100  Checked by   SAP*    08.10.2016  16:46:00
+
+Selection Criteria:
+User                    Z_BASIS_ADM
+-----------------------------------------------------------
+|Transaction Code    |Transaction text                    |
+-----------------------------------------------------------
+|SM49                |text for SM49                |
+|SM69                |text for SM69                |
+|SE38                |text for SE38                |
+|SA38                |text for SA38                |
+|SE16                |text for SE16                |
+|SE16N               |text for SE16N               |
+|SU01                |text for SU01                |
+|SU10                |text for SU10                |
+|PFCG                |text for PFCG                |
+|SM59                |text for SM59                |
+|STMS                |text for STMS                |
+|RZ10                |text for RZ10                |
+|SE80                |text for SE80                |
+-----------------------------------------------------------
