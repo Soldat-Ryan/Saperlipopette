@@ -171,3 +171,35 @@ def test_default_password_finding_fires(tmp_path):
     assert hit.severity == "critical" and hit.count == 1
     assert "SAPCPIC" in hit.items[0] and "ADMIN" in hit.items[0]
     assert "DDIC" not in " ".join(hit.items)
+
+
+def test_leading_space_is_part_of_the_salt():
+    """A leading space in the BNAME is a real value and must change BCODE/PASSCODE; a trailing
+    space is only CHAR(12) padding and must be ignored. Regression for the matchers stripping both."""
+    import hashlib
+
+    from saperlipopette.sapcrypt import _MAGIC_G, _bcode, bcode_matches, passcode_matches
+
+    pw = "secret"
+    # BCODE: username is the salt (case-insensitive)
+    h_space = _bcode(pw, " GI42")
+    h_plain = _bcode(pw, "GI42")
+    assert h_space != h_plain  # the leading space changes the hash
+    assert bcode_matches(pw, " GI42", h_space)  # verified WITH the space
+    assert not bcode_matches(pw, "GI42", h_space)  # stripping the space must NOT match
+    assert bcode_matches(pw, "GI42   ", h_plain)  # trailing space is padding, ignored
+
+    # PASSCODE: same rule (case-sensitive password)
+    def passcode(pw_, user_):
+        pwb = pw_.encode()
+        u = user_.rstrip(" ").upper().encode()
+        h1 = hashlib.sha1(pwb + u).digest()
+        length = 32 + sum(b % 6 for b in h1[:10])
+        offset = sum(b % 8 for b in h1[10:20])
+        return hashlib.sha1(pwb + _MAGIC_G[offset : offset + length] + u).hexdigest().upper()
+
+    pc_space = passcode(pw, " GI42")
+    assert pc_space != passcode(pw, "GI42")
+    assert passcode_matches(pw, " GI42", pc_space)
+    assert not passcode_matches(pw, "GI42", pc_space)
+    assert passcode_matches(pw, "GI42   ", passcode(pw, "GI42"))

@@ -131,7 +131,7 @@ def bcode_matches(password: str, bname: str, bcode_hex: str) -> bool:
     want = (bcode_hex or "").strip().upper()
     if len(want) != 16 or want == "0" * 16:
         return False
-    return _bcode(password, bname.strip()) == want
+    return _bcode(password, bname.rstrip(" ")) == want  # leading space is part of the salt
 
 
 def passcode_matches(password: str, bname: str, passcode_hex: str) -> bool:
@@ -145,7 +145,7 @@ def passcode_matches(password: str, bname: str, passcode_hex: str) -> bool:
     if len(want) != 40 or want == "0" * 40:
         return False
     pw = password.encode("utf-8")
-    user = bname.strip().rstrip(" ").upper().encode("utf-8")
+    user = bname.rstrip(" ").upper().encode("utf-8")  # keep leading space; drop CHAR padding
     h1 = hashlib.sha1(pw + user).digest()
     length = 32 + sum(b % 6 for b in h1[:10])
     offset = sum(b % 8 for b in h1[10:20])
