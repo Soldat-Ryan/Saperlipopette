@@ -158,6 +158,43 @@ def workspace_info(
     info(f"{len(rows)} snapshot(s), {cracks} crack(s) stored")
 
 
+@workspace_app.command("delete")
+def workspace_delete(
+    name: Annotated[Optional[str], typer.Argument(help="Workspace name (defaults to --workspace).")] = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask for confirmation.")] = False,
+) -> None:
+    """Delete a workspace: its database and its generated output folder. Irreversible."""
+    try:
+        path = db.resolve_path(name or state.workspace)
+        conn = db.connect(path)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    n_sys = conn.execute("SELECT COUNT(*) FROM systems").fetchone()[0]
+    n_snap = conn.execute("SELECT COUNT(*) FROM imports").fetchone()[0]
+    n_cracks = conn.execute("SELECT COUNT(*) FROM cracks").fetchone()[0]
+    conn.close()
+    out = db.output_dir(path)
+    warn(f"About to delete workspace '{path.stem}' (cannot be undone):")
+    console.print(t(f"  database       {path}"))
+    if out.is_dir():
+        console.print(t(f"  output folder  {out}/ (hashes, wordlists, reports)"))
+    console.print(t(f"  {n_sys} system(s), {n_snap} snapshot(s), {n_cracks} crack(s)"))
+    if not yes:
+        if not sys.stdin.isatty():
+            _fail(db.WorkspaceError("non-interactive session: pass --yes to confirm the deletion"))
+        if not typer.confirm("Delete permanently?"):
+            info("cancelled")
+            return
+    try:
+        removed_db, removed_out = db.delete_workspace(path)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    msg = f"workspace deleted: {removed_db}"
+    if removed_out:
+        msg += f" (+ {removed_out}/)"
+    success(msg)
+
+
 # --------------------------------------------------------------------------- import usr02
 
 

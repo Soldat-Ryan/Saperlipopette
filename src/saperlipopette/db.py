@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -214,6 +215,22 @@ def create_workspace(name_or_path: str, base_dir: Path = DEFAULT_DIR) -> Path:
 
 def list_workspaces(base_dir: Path = DEFAULT_DIR) -> list[Path]:
     return sorted(base_dir.glob("*.db")) if base_dir.is_dir() else []
+
+
+def delete_workspace(db_path: Path) -> tuple[Path, Path | None]:
+    """Delete a workspace: its database (+ sidecar journals) and its output folder. Irreversible."""
+    if not db_path.exists():
+        raise WorkspaceError(f"workspace not found: {db_path}")
+    out = output_dir(db_path)
+    removed_out = out if out.is_dir() else None
+    if removed_out is not None:
+        shutil.rmtree(out)
+    db_path.unlink()
+    for sfx in ("-journal", "-wal", "-shm"):
+        side = db_path.with_name(db_path.name + sfx)
+        if side.exists():
+            side.unlink()
+    return db_path, removed_out
 
 
 def get_or_create_system(conn: sqlite3.Connection, sid: str, label: str = "") -> int:

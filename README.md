@@ -75,7 +75,7 @@ saperlipopette diff --sid PRD --mandant 310            # last two snapshots
 
 | Command | Purpose |
 |---|---|
-| `workspace create\|list\|info [<name>]` | Manage workspaces (`./workspaces/<name>.db`). |
+| `workspace create\|list\|info\|delete [<name>] [--yes]` | Manage workspaces; `delete` removes the `.db` **and** the output folder (hashes, wordlists, reports) — irreversible. |
 | `import auto <file>... [--sid] [--mandant] [--format auto] [--force]` | Import many files at once, type auto-detected (USR02/USH02/SUIM/params); SID and client resolved per file, asked when missing. |
 | `import usr02 <file> --sid SID [--mandant 100] [--label prod] [--format auto] [--dry-run] [--yes] [--force]` | Import a USR02 export, one snapshot per client. |
 | `import ush02 <file> --sid SID [--mandant 100] [--label]` | Import USH02 (password change history); previous hashes become `history`. |

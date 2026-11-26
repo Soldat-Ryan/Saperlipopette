@@ -73,3 +73,14 @@ def test_import_auto_missing_sid_noninteractive(run, fixtures):
     r = run("import", "auto", str(fixtures["se16"]))
     assert r.exit_code == 0, r.output
     assert "no SID" in r.output
+
+
+def test_workspace_delete(run, tmp_path):
+    run("workspace", "create", "todelete")
+    out = tmp_path / "workspaces" / "todelete"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "x.txt").write_text("x")
+    r = run("-w", "todelete", "workspace", "delete", "--yes")
+    assert r.exit_code == 0, r.output
+    assert not (tmp_path / "workspaces" / "todelete.db").exists()
+    assert not out.exists()
