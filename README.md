@@ -47,6 +47,14 @@ uv sync                      # installs dev tools too; then: uv run pytest / uv 
 
 Dependencies: `typer`, `rich` (dev: `pytest`, `ruff`).
 
+### Shell completion
+
+Tab-complete commands and options in bash, zsh or fish:
+
+```sh
+saperlipopette --install-completion    # then restart your shell
+```
+
 ## Quick start
 
 ```sh

@@ -51,7 +51,7 @@ app = typer.Typer(
     name="saperlipopette",
     help="Exploit SAP USR02 dumps from authorized pentests: snapshots, hashes, cracking workflow, reports.",
     no_args_is_help=True,
-    add_completion=False,
+    add_completion=True,
 )
 workspace_app = typer.Typer(help="Manage workspaces (one SQLite file per client).", no_args_is_help=True)
 import_app = typer.Typer(help="Import SAP exports into the workspace.", no_args_is_help=True)
