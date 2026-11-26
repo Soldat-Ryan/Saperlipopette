@@ -120,7 +120,12 @@ rows.append(build(C1, "LOCKED_ADM", "I", "A", pw=strong(), UFLAG="192"))
 rows.append(build(C1, "EXPIRED_USR", "H", "A", pw=strong(), GLTGB="01.01.2021"))
 rows.append(build(C1, "FUTURE_USR", "H", "A", pw=strong(), GLTGV="01.01.2099"))
 rows.append(build(C1, "REF_TEMPLATE", "H", "L", pw=strong()))          # reference user
+# iSSHA-512 / PWDSALTEDHASH mode 35000 (a handful; N.ROUSSEL is crackable to show -m 35000)
 rows.append(build(C1, "BATCH_SVC", "H", "S", pw=strong(), issha512=True))
+rows.append(build(C1, "SVC_ARCHIVE", "H", "S", pw=strong(), issha512=True))
+rows.append(build(C1, "K.FONTAINE", "H", "A", pw=strong(), issha512=True))
+rows.append(build(C1, "N.ROUSSEL", "H", "A", pw="orange", issha512=True))
+cracked_pw["orange"] = "orange"
 # look-alikes: leading space makes a distinct account
 rows.append(build(C1, "Z_RFC_PROD", "I", "C", pw=strong()))
 rows.append(build(C1, " Z_RFC_PROD", "I", "C", pw="shadow"))           # cracked look-alike!
