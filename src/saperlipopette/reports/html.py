@@ -355,11 +355,16 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     links += [("findings", "Findings"), ("accounts", "Accounts"), ("legend", "Legend")]
     nav = "<nav class='nav'>" + "".join(f"<a href='#{i}'>{_esc(t)}</a>" for i, t in links) + "</nav>"
 
+    big_note = (
+        " · large dataset — the Excel report may open faster"
+        if data.total_accounts > 10_000
+        else ""
+    )
     status_colors = [STATUS_COLOR.get(k, "#6c6c6c") for k, _ in status_series]
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Saperlipopette report</title><style>{CSS}</style></head><body>
-<header><h1>Saperlipopette — SAP USR02 analysis</h1><div class="meta">Generated {_esc(data.generated_at)} · offline report</div></header>
+<header><h1>Saperlipopette — SAP USR02 analysis</h1><div class="meta">Generated {_esc(data.generated_at)} · offline report{big_note}</div></header>
 {nav}
 <main>
 <section id="overview"><div class="cards">{cards}</div>

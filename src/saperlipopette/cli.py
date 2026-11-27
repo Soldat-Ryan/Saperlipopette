@@ -719,6 +719,10 @@ def report_cmd(
     sid: Annotated[Optional[str], typer.Option("--sid", help="Only this SID.")] = None,
     mandant: Annotated[Optional[str], typer.Option("--mandant", "-m", help="Only this client.")] = None,
     hide_pwd: Annotated[bool, typer.Option("--hide-pwd", help="Mask passwords.")] = False,
+    split: Annotated[
+        bool,
+        typer.Option("--split", help="HTML only: one file per SID/client instead of one page."),
+    ] = False,
 ) -> None:
     """Generate the report: Excel (styled sheets + charts) or standalone offline HTML."""
     if kind not in REPORT_KINDS:
@@ -729,11 +733,25 @@ def report_cmd(
         default = db.output_dir(path) / (f"report.{'xlsx' if kind == 'excel' else 'html'}")
         out = output or default
         out.parent.mkdir(parents=True, exist_ok=True)
-        built = build_excel(data, out) if kind == "excel" else build_html(data, out)
+        if kind == "html" and split:
+            built = []
+            for s_sid, s_mandt in data.systems:
+                sub = reportdata.assemble(conn, s_sid, s_mandt, hide_pwd=hide_pwd)
+                sub_out = out.with_name(f"{out.stem}-{s_sid}-{s_mandt}{out.suffix}")
+                build_html(sub, sub_out)
+                built.append(sub_out)
+        else:
+            built = [build_excel(data, out) if kind == "excel" else build_html(data, out)]
     except KNOWN_ERRORS as exc:
         _fail(exc)
-    success(f"{kind} report written: {built}")
+    for b in built:
+        success(f"{kind} report written: {b}")
     info(f"{data.total_accounts} account(s), {data.total_cracked} cracked, {len(data.findings)} finding(s)")
+    if kind == "html" and not split and data.total_accounts > 10_000:
+        warn(
+            f"{data.total_accounts} accounts in one HTML page can be heavy to open; consider "
+            "'report html --split' (one page per SID/client) or the Excel report."
+        )
 
 
 def main() -> None:
