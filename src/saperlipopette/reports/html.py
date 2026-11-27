@@ -58,7 +58,7 @@ _ITEM_RE = re.compile(r"^([A-Za-z0-9_]{1,12}/\d{1,4})\s+(\S+)(.*)$", re.S)
 def _combo_chips(label: str) -> str:
     """Render a hash-combo label as neutral pills instead of a '+'-joined string."""
     if label == "no hash":
-        return "<span class='pill pill-none'>no hash</span>"
+        return "<span class='pill'>no hash</span>"
     base = label[:-5] if label.endswith(" only") else label
     return " ".join(f"<span class='pill'>{_esc(k)}</span>" for k in base.split("+"))
 
@@ -200,7 +200,6 @@ tr:nth-child(even) td{background:#f0f4f8}
 details{background:#fff;border:1px solid #dbe4ee;border-radius:6px;margin:8px 0;padding:4px 10px}
 summary{cursor:pointer;font-weight:600;padding:6px 0}
 .pill{display:inline-block;background:#d6e2f0;border:1px solid #b9cbe0;border-radius:4px;padding:1px 7px;margin:1px 2px;font-size:12px;color:var(--navy)}
-.pill-none{background:#fff;border:1px dashed #c3cfdc;color:#829ab1}
 table.fnd th{position:static;background:#5b7083}td.grp{background:#eef2f7;font-weight:600;color:var(--navy)}
 .mini{max-width:440px}.wide{max-width:760px}
 button.copy,button.cmd{font:inherit;border:none;background:none;cursor:pointer;color:var(--navy);padding:0}
