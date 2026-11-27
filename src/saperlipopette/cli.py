@@ -272,6 +272,9 @@ def import_usr02(
         import_id = importer.apply_import(conn, plan)
         n_hashes = sum(1 for h in plan.hashes if h.value)
         success(f"import #{import_id} written: {plan.row_count} account(s), {n_hashes} hash(es)")
+        n_default = queries.default_password_count(plan.hashes)
+        if n_default:
+            warn(f"{n_default} account(s) still use a known default password (offline check)")
 
 
 # --------------------------------------------------------------------------- import ush02

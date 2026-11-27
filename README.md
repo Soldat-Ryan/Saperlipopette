@@ -165,6 +165,9 @@ saperlipopette wordlist escalate --sid PRD        # BCODE partials -> case varia
 - **Cracks are bound to the hash value**, not to a snapshot: a crack stays valid across re-imports as
   long as the hash is unchanged. Potfiles from hashcat and john are auto-detected, `$HEX[..]`
   passwords decoded, unrecognized lines counted and ignored (never a crash).
+- **Default passwords are found offline at import** (SAP\*, DDIC, SAPCPIC, TMSADM, EARLYWATCH…): those
+  accounts show as `cracked`/`exploitable` with no cracking, are marked `(default)` in `users`, and the
+  import prints how many match a known default.
 
 Wordlists (`wordlist <kind>`, deduplicated, under `workspaces/<ws>/wordlists/`):
 `cracked` (every cracked password, old ones included), `escalate` (case variants of partial BCODE

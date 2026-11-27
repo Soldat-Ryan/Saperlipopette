@@ -179,6 +179,8 @@ def users_table(users: Iterable[UserView], hide_pwd: bool = False) -> Table:
         via = st.via.value if st.via else ""
         if st.verify:
             via += " (verify)"
+        if u.default_password:
+            via += " (default)"
         pwd = mask_password(st.password, hide_pwd)
         if st.known_prefix:
             pwd = mask_password(st.known_prefix, hide_pwd) + "…"

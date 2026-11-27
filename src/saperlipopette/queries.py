@@ -63,6 +63,28 @@ def default_password_cracks(bname: str, hashes: list[HashRow]) -> dict[tuple[str
     return out
 
 
+def default_password_count(hashes: Iterable[HashRow]) -> int:
+    """How many accounts in these hashes still use a known default password (offline check)."""
+    from saperlipopette.defaults import matched_default
+
+    by_bname: dict[str, dict[str, str]] = {}
+    for h in hashes:
+        if h.slot != 0 or not h.value:
+            continue
+        d = by_bname.setdefault(h.bname, {})
+        if h.kind == Kind.PWDSALTEDHASH:
+            d["salted"] = h.value
+        elif h.kind == Kind.PASSCODE:
+            d["passcode"] = h.value
+        elif h.kind == Kind.BCODE:
+            d["bcode"] = h.value
+    return sum(
+        1
+        for bname, d in by_bname.items()
+        if matched_default(bname, d.get("salted", ""), d.get("passcode", ""), d.get("bcode", ""))
+    )
+
+
 def mask_password(password: str | None, hide: bool) -> str:
     if not password:
         return ""
@@ -107,6 +129,19 @@ class UserView:
         if any(not (0x21 <= ord(c) <= 0x7E) for c in bn):
             return "non-ASCII/control chars in BNAME"
         return "BNAME unusable as salt"
+
+    @property
+    def default_password(self) -> str | None:
+        """The known default password this account still uses (offline check), or None."""
+        from saperlipopette.defaults import matched_default
+
+        cur = {h.kind: h.value for h in self.hashes if h.slot == 0 and h.value}
+        return matched_default(
+            self.bname,
+            cur.get(Kind.PWDSALTEDHASH, ""),
+            cur.get(Kind.PASSCODE, ""),
+            cur.get(Kind.BCODE, ""),
+        )
 
     @property
     def has_anomaly(self) -> bool:
