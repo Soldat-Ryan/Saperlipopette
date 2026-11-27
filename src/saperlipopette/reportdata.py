@@ -22,7 +22,7 @@ DETAIL_COLUMNS = [
     "Password",
     "CODVN",
     "Reference hash",
-    "Critical tcodes",
+    "Critical TCODES",
     "Lock",
     "Validity",
     "Last logon",

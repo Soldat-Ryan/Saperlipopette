@@ -19,6 +19,19 @@ STATUS_COLOR = {
     "password_disabled": "#829ab1", "no hash": "#cbd5e0",
 }  # fmt: skip
 
+# Per-value badge colours for the account columns (Status / Type / Lock / Validity / Exploitable).
+_BADGE = {
+    "cracked": "#d1495b", "partial": "#e0a458", "to_crack": "#4098d7",
+    "password_disabled": "#829ab1", "no hash": "#cbd5e0",
+    "Dialog": "#4098d7", "System": "#7c6ba8", "Communication": "#2cb1bf",
+    "Service": "#e0a458", "Reference": "#829ab1",
+    "unlocked": "#e0a458", "locked": "#829ab1",
+    "valid": "#3eb489", "expired": "#829ab1", "not yet valid": "#b0b8c4",
+    "yes": "#d1495b", "RFC only": "#e0a458", "no": "#cbd5e0",
+}  # fmt: skip
+_LIGHT_BG = {"#cbd5e0", "#b0b8c4"}  # these need dark text
+_BADGE_COLS = ("Type", "Status", "Exploitable", "Lock", "Validity")
+
 
 def _esc(value: object) -> str:
     return html.escape(printable("" if value is None else str(value)))
@@ -29,12 +42,21 @@ def _attr(value: object) -> str:
     return html.escape(printable("" if value is None else str(value)), quote=True)
 
 
+def _badge(value: object) -> str:
+    """A coloured pill for a known categorical value, or '' if the value has no mapping."""
+    color = _BADGE.get(str(value))
+    if not color:
+        return ""
+    txt = "#1b2733" if color in _LIGHT_BG else "#fff"
+    return f"<span class='b' style='background:{color};color:{txt}'>{_esc(value)}</span>"
+
+
 def _svg_bars(series: list[tuple[str, int]], width: int = 560) -> str:
     """Horizontal bars: readable full labels whatever the number of systems."""
     if not series:
         return "<p class='muted'>No data.</p>"
     maxv = max(v for _, v in series) or 1
-    row_h, pad_l, pad_r, pad_t = 30, 160, 56, 10
+    row_h, pad_l, pad_r, pad_t = 36, 190, 60, 12
     height = pad_t * 2 + row_h * len(series)
     parts = []
     for i, (label, v) in enumerate(series):
@@ -43,13 +65,13 @@ def _svg_bars(series: list[tuple[str, int]], width: int = 560) -> str:
         color = PALETTE[i % len(PALETTE)]
         mid = y + row_h / 2 + 4
         parts.append(
-            f"<text x='{pad_l - 8}' y='{mid:.0f}' font-size='13' text-anchor='end' fill='#1b2733'>{_esc(label)}</text>"
+            f"<text x='{pad_l - 8}' y='{mid:.0f}' font-size='15' text-anchor='end' fill='#1b2733'>{_esc(label)}</text>"
         )
         parts.append(
             f"<rect x='{pad_l}' y='{y + 5}' width='{bw:.1f}' height='{row_h - 12}' rx='3' fill='{color}'>"
             f"<title>{_esc(label)}: {v}</title></rect>"
         )
-        parts.append(f"<text x='{pad_l + bw + 6:.1f}' y='{mid:.0f}' font-size='13' fill='#1b2733'>{v}</text>")
+        parts.append(f"<text x='{pad_l + bw + 6:.1f}' y='{mid:.0f}' font-size='14' fill='#1b2733'>{v}</text>")
     return (
         f"<svg viewBox='0 0 {width} {height}' width='100%' role='img' style='max-width:{width}px'>"
         + "".join(parts)
@@ -113,11 +135,12 @@ tr:nth-child(even) td{background:#f0f4f8}
 .pie{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.legend{font-size:13px}.legend div{margin:3px 0}
 .sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .sev{display:inline-block;padding:1px 8px;border-radius:10px;color:#fff;font-size:11px;font-weight:700}
+.b{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
 .muted{color:var(--grey)}.scroll{overflow:auto;max-height:520px;border:1px solid #dbe4ee;border-radius:6px}
 details{background:#fff;border:1px solid #dbe4ee;border-radius:6px;margin:8px 0;padding:4px 10px}
 summary{cursor:pointer;font-weight:600;padding:6px 0}
 .pill{background:#eef2f7;border-radius:4px;padding:0 5px;font-size:11px;color:var(--navy)}
-.mini{max-width:420px}
+.mini{max-width:440px}.wide{max-width:760px}
 button.copy,button.cmd{font:inherit;border:none;background:none;cursor:pointer;color:var(--navy);padding:0}
 button.copy{font-weight:600;text-decoration:underline dotted}
 button.copy:hover,button.cmd:hover{color:#4098d7}
@@ -138,10 +161,44 @@ ta.select();try{document.execCommand('copy');ok();}catch(_){}ta.remove();}});
 </script>
 """
 
+LEGEND = """
+<section id="legend"><h2>Legend</h2>
+<p class="muted">How to read the account columns and hash variants.</p>
+<h3 class="muted">CODVN — SAP password code version (which hash the kernel checks at logon)</h3>
+<table class="wide"><thead><tr><th>CODVN</th><th>Reference hash</th><th>Algorithm</th><th>hashcat</th></tr></thead><tbody>
+<tr><td>A–E</td><td>BCODE</td><td>Legacy MD5 ("code B" is the usual one; A/C/D/E are rare)</td><td>7700</td></tr>
+<tr><td>F</td><td>PASSCODE</td><td>SHA-1, salt = username</td><td>7800</td></tr>
+<tr><td>G</td><td>PASSCODE (BCODE also kept)</td><td>SHA-1, salt = username</td><td>7800</td></tr>
+<tr><td>H</td><td>PWDSALTEDHASH</td><td>iSSHA-1 <code>{x-issha,1024}</code></td><td>10300</td></tr>
+<tr><td>I</td><td>PWDSALTEDHASH (PASSCODE + BCODE also kept)</td><td>iSSHA-1 / iSSHA-512</td><td>10300 / 35000</td></tr>
+<tr><td>X</td><td>—</td><td>Password logon disabled</td><td>—</td></tr>
+</tbody></table>
+<p class="muted">The <b>Reference hash</b> column shows <code>&lt;type&gt; &lt;variant&gt;</code>. The variant is the SAP
+code version: for BCODE the CODVN letter (A–E), for PASSCODE F/G, and for PWDSALTEDHASH the salted scheme
+(<code>{x-issha,1024}</code> → <code>x-issha-1024</code>, <code>{x-isSHA512,15000}</code> → <code>x-issha512-15000</code>).
+A lower CODVN = weaker, faster-to-crack hash.</p>
+<h3 class="muted">Other columns</h3>
+<ul>
+<li><b>Score</b> — triage priority: exploitability × account-type weight × severity of the account's critical TCODES.
+Higher = attack first; it is the sort order of the table.</li>
+<li><b>Exploitable</b> — <span class="b" style="background:#d1495b;color:#fff">yes</span> = usable AND password known ·
+<span class="b" style="background:#e0a458;color:#fff">RFC only</span> = usable but only over RFC (type System/Communication) ·
+<span class="b" style="background:#cbd5e0;color:#1b2733">no</span>.</li>
+<li><b>Status</b> —
+<span class="b" style="background:#d1495b;color:#fff">cracked</span>
+<span class="b" style="background:#e0a458;color:#fff">partial</span>
+<span class="b" style="background:#4098d7;color:#fff">to_crack</span>
+<span class="b" style="background:#829ab1;color:#fff">password_disabled</span>
+<span class="b" style="background:#cbd5e0;color:#1b2733">no hash</span>.</li>
+</ul>
+</section>
+"""
+
 
 def _detail_table(data: ReportData, sid: str, mandt: str) -> str:
     rows = data.rows_for(sid, mandt)
     bn_col = DETAIL_COLUMNS.index("BNAME")
+    badge_cols = {DETAIL_COLUMNS.index(n) for n in _BADGE_COLS}
     head = "".join(f"<th>{_esc(c)}</th>" for c in DETAIL_COLUMNS)
     body = []
     for row in rows:
@@ -154,6 +211,8 @@ def _detail_table(data: ReportData, sid: str, mandt: str) -> str:
                     f"<button class='cmd' data-copy=\"{_attr(cmd)}\" "
                     f"title='Copy CLI command to show this account'>⧉</button></td>"
                 )
+            elif i in badge_cols and (bd := _badge(v)):
+                cells.append(f"<td>{bd}</td>")
             else:
                 cells.append(f"<td>{_esc(v)}</td>")
         body.append("<tr>" + "".join(cells) + "</tr>")
@@ -214,13 +273,11 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         for sid, mandt in data.systems
     )
 
-    nav = (
-        "<nav class='nav'><a href='#overview'>Overview</a><a href='#hashes'>Hashes</a>"
-        "<a href='#findings'>Findings</a><a href='#accounts'>Accounts</a></nav>"
-        if combo_html
-        else "<nav class='nav'><a href='#overview'>Overview</a>"
-        "<a href='#findings'>Findings</a><a href='#accounts'>Accounts</a></nav>"
-    )
+    links = [("overview", "Overview")]
+    if combo_html:
+        links.append(("hashes", "Hashes"))
+    links += [("findings", "Findings"), ("accounts", "Accounts"), ("legend", "Legend")]
+    nav = "<nav class='nav'>" + "".join(f"<a href='#{i}'>{_esc(t)}</a>" for i, t in links) + "</nav>"
 
     status_colors = [STATUS_COLOR.get(k, "#6c6c6c") for k, _ in status_series]
     doc = f"""<!DOCTYPE html>
@@ -237,6 +294,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 {combo_html}
 <section id="findings"><h2>Findings</h2>{"".join(findings_html) or "<p class='muted'>No finding.</p>"}</section>
 <section id="accounts"><h2>Accounts</h2><p class="muted">Click a login to copy it, or ⧉ to copy the CLI command that shows that account.</p>{detail_sections}</section>
+{LEGEND}
 </main>
 <div id="toast" class="toast"></div>
 {JS}
