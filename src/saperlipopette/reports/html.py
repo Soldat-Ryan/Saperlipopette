@@ -52,27 +52,62 @@ def _badge(value: object) -> str:
     return f"<span class='b' style='background:{color};color:{txt}'>{_esc(value)}</span>"
 
 
-_ITEM_RE = re.compile(r"^(\S+/\S+)\s+(\S+)(.*)$", re.S)
+_ITEM_RE = re.compile(r"^([A-Za-z0-9_]{1,12}/\d{1,4})\s+(\S+)(.*)$", re.S)
 
 
 def _combo_chips(label: str) -> str:
     """Render a hash-combo label as neutral pills instead of a '+'-joined string."""
     if label == "no hash":
-        return "<span class='muted'>no hash</span>"
+        return "<span class='pill pill-none'>no hash</span>"
     base = label[:-5] if label.endswith(" only") else label
     return " ".join(f"<span class='pill'>{_esc(k)}</span>" for k in base.split("+"))
 
 
-def _finding_item(item: str, color: str) -> str:
-    """Styled finding row: login copyable + detail muted, severity-coloured left border."""
+def _finding_copy(login: str) -> str:
+    return f"<button class='copy' data-copy=\"{_attr(login)}\" title='Copy login'>{_esc(login)}</button>"
+
+
+def _finding_row(item: str) -> str:
     m = _ITEM_RE.match(item)
     if not m:
-        return f"<li class='fi' style='border-left-color:{color}'>{_esc(item)}</li>"
+        return f"<tr><td colspan='3'>{_esc(item)}</td></tr>"
     sysid, login, rest = m.groups()
     return (
-        f"<li class='fi' style='border-left-color:{color}'><span class='muted'>{_esc(sysid)}</span> "
-        f"<button class='copy' data-copy=\"{_attr(login)}\" title='Copy login'>{_esc(login)}</button>"
-        f"<span class='muted'>{_esc(rest)}</span></li>"
+        f"<tr><td class='muted'>{_esc(sysid)}</td><td>{_finding_copy(login)}</td>"
+        f"<td>{_esc(rest.lstrip())}</td></tr>"
+    )
+
+
+def _finding_grouped(f: object) -> str:
+    """Group a finding's accounts by the problem text after ': ' (used for the policy finding)."""
+    groups: dict[str, list[str]] = {}
+    for it in f.items:
+        label, _, note = it.partition(": ")
+        groups.setdefault(note or "-", []).append(label)
+    parts = []
+    for note, labels in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+        rows = []
+        for label in labels:
+            m = re.match(r"^(\S+/\d{1,4})\s+(.*)$", label)
+            sysid, login = (m.group(1), m.group(2)) if m else ("", label)
+            rows.append(f"<tr><td class='muted'>{_esc(sysid)}</td><td>{_finding_copy(login)}</td><td></td></tr>")
+        parts.append(
+            f"<tr><td colspan='3' class='grp'>{_esc(note)} <span class='pill'>{len(labels)}</span></td></tr>"
+            + "".join(rows)
+        )
+    return (
+        "<table class='fnd'><thead><tr><th>System</th><th>Account</th><th></th></tr></thead>"
+        f"<tbody>{''.join(parts)}</tbody></table>"
+    )
+
+
+def _finding_body(f: object, color: str) -> str:
+    if getattr(f, "key", "") == "policy_unusable":
+        return _finding_grouped(f)
+    rows = "".join(_finding_row(it) for it in f.items)
+    return (
+        "<table class='fnd'><thead><tr><th>System</th><th>Account</th><th>Detail</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table>"
     )
 
 
@@ -164,9 +199,9 @@ tr:nth-child(even) td{background:#f0f4f8}
 .muted{color:var(--grey)}.scroll{overflow:auto;max-height:520px;border:1px solid #dbe4ee;border-radius:6px}
 details{background:#fff;border:1px solid #dbe4ee;border-radius:6px;margin:8px 0;padding:4px 10px}
 summary{cursor:pointer;font-weight:600;padding:6px 0}
-.pill{display:inline-block;background:#eef2f7;border-radius:4px;padding:1px 7px;margin:1px 2px;font-size:12px;color:var(--navy)}
-.fi{list-style:none;padding:4px 10px;margin:2px 0;font-size:13px;border-left:3px solid #dbe4ee}
-.fi:hover{background:#f0f4f8}details ul{padding-left:0;margin:6px 0}
+.pill{display:inline-block;background:#d6e2f0;border:1px solid #b9cbe0;border-radius:4px;padding:1px 7px;margin:1px 2px;font-size:12px;color:var(--navy)}
+.pill-none{background:#fff;border:1px dashed #c3cfdc;color:#829ab1}
+table.fnd th{position:static;background:#5b7083}td.grp{background:#eef2f7;font-weight:600;color:var(--navy)}
 .mini{max-width:440px}.wide{max-width:760px}
 button.copy,button.cmd{font:inherit;border:none;background:none;cursor:pointer;color:var(--navy);padding:0}
 button.copy{font-weight:600;text-decoration:underline dotted}
@@ -200,6 +235,7 @@ LEGEND = """
 <tr><td>I</td><td>PWDSALTEDHASH (PASSCODE + BCODE also kept)</td><td>iSSHA-1 / iSSHA-512</td><td>10300 / 35000</td></tr>
 <tr><td>X</td><td>—</td><td>Password logon disabled</td><td>—</td></tr>
 </tbody></table>
+<p class="muted"><b>Partial hashes:</b> modes <b>7701</b> / <b>7801</b> are the same BCODE / PASSCODE algorithms but for truncated "half hashes" read via RFC_READ_TABLE. This tool exports the full hash from USR02, so 7700 / 7800 apply; 7701 / 7801 are only needed when you only have the partial hash. There is no SAP mode 7001 or 8001.</p>
 <p class="muted">The <b>Reference hash</b> column shows <code>&lt;type&gt; &lt;variant&gt;</code>. The variant is the SAP
 code version: for BCODE the CODVN letter (A–E), for PASSCODE F/G, and for PWDSALTEDHASH the salted scheme
 (<code>{x-issha,1024}</code> → <code>x-issha-1024</code>, <code>{x-isSHA512,15000}</code> → <code>x-issha512-15000</code>).
@@ -268,12 +304,12 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     findings_html = []
     for f in data.findings:
         color = SEV_COLOR.get(f.severity, "#2a6fb0")
-        items = "".join(_finding_item(it, color) for it in f.items)
+        body = _finding_body(f, color)
         more = f"<p class='muted'>… showing {len(f.items)} of {f.count}</p>" if f.count > len(f.items) else ""
         note = f"<p class='muted'>{_esc(f.note)}</p>" if f.note else ""
         findings_html.append(
             f"<details open><summary><span class='sev' style='background:{color}'>{_esc(f.severity)}</span> "
-            f"{_esc(f.title)} <span class='pill'>{f.count}</span></summary>{note}<ul>{items}</ul>{more}</details>"
+            f"{_esc(f.title)} <span class='pill'>{f.count}</span></summary>{note}{body}{more}</details>"
         )
 
     combo_totals: dict[str, int] = {}

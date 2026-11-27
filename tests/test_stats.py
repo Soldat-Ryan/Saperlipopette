@@ -24,6 +24,6 @@ def test_hash_combo_any_combination():
 
 def test_hash_combo_ignores_history_and_empty():
     # OCOD/history (slot > 0) are previous passwords, not current hashes.
-    assert hash_combo_label([_h(Kind.BCODE), _h(Kind.OCOD, slot=1)]) == "BCODE"
+    assert hash_combo_label([_h(Kind.BCODE), _h(Kind.OCOD, slot=1)]) == "BCODE only"
     # An empty hash value does not count.
-    assert hash_combo_label([_h(Kind.BCODE, value=""), _h(Kind.PWDSALTEDHASH)]) == "PWDSALTEDHASH"
+    assert hash_combo_label([_h(Kind.BCODE, value=""), _h(Kind.PWDSALTEDHASH)]) == "PWDSALTEDHASH only"
