@@ -9,7 +9,15 @@ from datetime import date
 from saperlipopette.findings import Finding, compute_findings
 from saperlipopette.hashes import Status
 from saperlipopette.queries import SystemStats, compute_stats, mask_password
+from saperlipopette.hashes import Kind
 from saperlipopette.scoring import ScoredUser, compute_scores
+
+def _reference_label(ref) -> str:
+    """Compact, upper-case reference-hash label, e.g. 'BCODE B', 'PASSCODE F', 'X-ISSHA-1024'."""
+    if ref.kind == Kind.PWDSALTEDHASH:
+        return ref.variant.upper()
+    return f"{ref.kind.value.upper()} {ref.variant.upper()}"
+
 
 DETAIL_COLUMNS = [
     "SID",
@@ -51,7 +59,7 @@ class ReportData:
             out.append([
                 u.sid, u.mandt, u.bname, u.state.user_type, st.status.value, f"{s.score:g}", exploit,
                 mask_password(st.password, self.hide_pwd) if st.password else "",
-                u.fields.get("CODVN") or "", f"{ref.kind.value} {ref.variant}" if ref else "",
+                u.fields.get("CODVN") or "", _reference_label(ref) if ref else "",
                 ", ".join(sorted(s.critical)), "locked" if u.state.locked else "unlocked",
                 u.state.validity, u.fields.get("TRDAT") or "", "; ".join(u.reasons),
             ])  # fmt: skip

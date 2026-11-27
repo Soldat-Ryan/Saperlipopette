@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import math
+import re
 from pathlib import Path
 
 from saperlipopette.hashes import STATUSES
@@ -51,12 +52,36 @@ def _badge(value: object) -> str:
     return f"<span class='b' style='background:{color};color:{txt}'>{_esc(value)}</span>"
 
 
-def _svg_bars(series: list[tuple[str, int]], width: int = 560) -> str:
+_ITEM_RE = re.compile(r"^(\S+/\S+)\s+(\S+)(.*)$", re.S)
+
+
+def _combo_chips(label: str) -> str:
+    """Render a hash-combo label as neutral pills instead of a '+'-joined string."""
+    if label == "no hash":
+        return "<span class='muted'>no hash</span>"
+    base = label[:-5] if label.endswith(" only") else label
+    return " ".join(f"<span class='pill'>{_esc(k)}</span>" for k in base.split("+"))
+
+
+def _finding_item(item: str, color: str) -> str:
+    """Styled finding row: login copyable + detail muted, severity-coloured left border."""
+    m = _ITEM_RE.match(item)
+    if not m:
+        return f"<li class='fi' style='border-left-color:{color}'>{_esc(item)}</li>"
+    sysid, login, rest = m.groups()
+    return (
+        f"<li class='fi' style='border-left-color:{color}'><span class='muted'>{_esc(sysid)}</span> "
+        f"<button class='copy' data-copy=\"{_attr(login)}\" title='Copy login'>{_esc(login)}</button>"
+        f"<span class='muted'>{_esc(rest)}</span></li>"
+    )
+
+
+def _svg_bars(series: list[tuple[str, int]], width: int = 860) -> str:
     """Horizontal bars: readable full labels whatever the number of systems."""
     if not series:
         return "<p class='muted'>No data.</p>"
     maxv = max(v for _, v in series) or 1
-    row_h, pad_l, pad_r, pad_t = 36, 190, 60, 12
+    row_h, pad_l, pad_r, pad_t = 46, 220, 70, 14
     height = pad_t * 2 + row_h * len(series)
     parts = []
     for i, (label, v) in enumerate(series):
@@ -65,13 +90,13 @@ def _svg_bars(series: list[tuple[str, int]], width: int = 560) -> str:
         color = PALETTE[i % len(PALETTE)]
         mid = y + row_h / 2 + 4
         parts.append(
-            f"<text x='{pad_l - 8}' y='{mid:.0f}' font-size='15' text-anchor='end' fill='#1b2733'>{_esc(label)}</text>"
+            f"<text x='{pad_l - 8}' y='{mid:.0f}' font-size='18' text-anchor='end' fill='#1b2733'>{_esc(label)}</text>"
         )
         parts.append(
             f"<rect x='{pad_l}' y='{y + 5}' width='{bw:.1f}' height='{row_h - 12}' rx='3' fill='{color}'>"
             f"<title>{_esc(label)}: {v}</title></rect>"
         )
-        parts.append(f"<text x='{pad_l + bw + 6:.1f}' y='{mid:.0f}' font-size='14' fill='#1b2733'>{v}</text>")
+        parts.append(f"<text x='{pad_l + bw + 6:.1f}' y='{mid:.0f}' font-size='16' fill='#1b2733'>{v}</text>")
     return (
         f"<svg viewBox='0 0 {width} {height}' width='100%' role='img' style='max-width:{width}px'>"
         + "".join(parts)
@@ -139,7 +164,9 @@ tr:nth-child(even) td{background:#f0f4f8}
 .muted{color:var(--grey)}.scroll{overflow:auto;max-height:520px;border:1px solid #dbe4ee;border-radius:6px}
 details{background:#fff;border:1px solid #dbe4ee;border-radius:6px;margin:8px 0;padding:4px 10px}
 summary{cursor:pointer;font-weight:600;padding:6px 0}
-.pill{background:#eef2f7;border-radius:4px;padding:0 5px;font-size:11px;color:var(--navy)}
+.pill{display:inline-block;background:#eef2f7;border-radius:4px;padding:1px 7px;margin:1px 2px;font-size:12px;color:var(--navy)}
+.fi{list-style:none;padding:4px 10px;margin:2px 0;font-size:13px;border-left:3px solid #dbe4ee}
+.fi:hover{background:#f0f4f8}details ul{padding-left:0;margin:6px 0}
 .mini{max-width:440px}.wide{max-width:760px}
 button.copy,button.cmd{font:inherit;border:none;background:none;cursor:pointer;color:var(--navy);padding:0}
 button.copy{font-weight:600;text-decoration:underline dotted}
@@ -241,7 +268,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     findings_html = []
     for f in data.findings:
         color = SEV_COLOR.get(f.severity, "#2a6fb0")
-        items = "".join(f"<li>{_esc(it)}</li>" for it in f.items)
+        items = "".join(_finding_item(it, color) for it in f.items)
         more = f"<p class='muted'>… showing {len(f.items)} of {f.count}</p>" if f.count > len(f.items) else ""
         note = f"<p class='muted'>{_esc(f.note)}</p>" if f.note else ""
         findings_html.append(
@@ -254,7 +281,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         for k, v in st.by_hash_combo.items():
             combo_totals[k] = combo_totals.get(k, 0) + v
     combo_rows = "".join(
-        f"<tr><td>{_esc(k)}</td><td>{v}</td></tr>"
+        f"<tr><td>{_combo_chips(k)}</td><td>{v}</td></tr>"
         for k, v in sorted(combo_totals.items(), key=lambda kv: -kv[1])
     )
     combo_html = (
@@ -288,7 +315,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <main>
 <section id="overview"><div class="cards">{cards}</div>
 <h2>Overview</h2><div class="charts">
-<div><h3 class="muted">Accounts by system</h3>{_svg_bars(sys_series)}</div>
+<div style="flex:1 1 100%"><h3 class="muted">Accounts by system</h3>{_svg_bars(sys_series)}</div>
 <div><h3 class="muted">Accounts by status</h3>{_svg_pie(status_series, colors=status_colors)}</div>
 </div></section>
 {combo_html}
