@@ -84,11 +84,12 @@ def assemble(
     mandt: str | None = None,
     today: date | None = None,
     hide_pwd: bool = False,
+    max_items: int = 100_000,
 ) -> ReportData:
     from saperlipopette.db import now_iso
 
     stats = compute_stats(conn, sid, mandt)
     scored = compute_scores(conn, sid, mandt, today)
-    findings = compute_findings(conn, sid, mandt, today)
+    findings = compute_findings(conn, sid, mandt, today, max_items=max_items)
     systems = [(s.sid, s.mandt) for s in stats]
     return ReportData(now_iso(), stats, scored, findings, hide_pwd, systems)

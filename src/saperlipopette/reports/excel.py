@@ -263,7 +263,9 @@ def _findings_sheet(wb: Workbook, data: ReportData) -> None:
         "info": PatternFill("solid", fgColor="D6DEE7"),
     }
     for f in data.findings:
-        ws.append([f.severity, f.title, f.count, _clean(" | ".join(f.items))])
+        shown = f.items[:50]
+        extra = f" | (+{f.count - 50} more - see HTML report)" if f.count > 50 else ""
+        ws.append([f.severity, f.title, f.count, _clean(" | ".join(shown)) + extra])
         cell = ws.cell(row=ws.max_row, column=1)
         if f.severity in sev_fill:
             cell.fill = sev_fill[f.severity]

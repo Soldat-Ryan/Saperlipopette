@@ -208,6 +208,8 @@ button.copy:hover,button.cmd:hover{color:#4098d7}
 button.cmd{font-size:12px;opacity:.55;margin-left:4px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
+nav.nav a.active{background:#eef2f7}
+.fbar{margin:8px 0}.filter{padding:5px 8px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;width:240px}
 """
 
 JS = """
@@ -219,6 +221,17 @@ const v=el.getAttribute('data-copy');const ok=()=>toast('Copied: '+(v.length>48?
 if(navigator.clipboard){navigator.clipboard.writeText(v).then(ok).catch(()=>fb());}else{fb();}
 function fb(){const ta=document.createElement('textarea');ta.value=v;document.body.appendChild(ta);
 ta.select();try{document.execCommand('copy');ok();}catch(_){}ta.remove();}});
+const _secs=[...document.querySelectorAll('main > section')];
+const _nav=[...document.querySelectorAll('nav.nav a')];
+function _show(id){if(!document.getElementById(id))id='overview';
+_secs.forEach(s=>{s.style.display=s.id===id?'':'none';});
+_nav.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+id));window.scrollTo(0,0);}
+_nav.forEach(a=>a.addEventListener('click',(e)=>{e.preventDefault();const id=a.getAttribute('href').slice(1);history.replaceState(null,'','#'+id);_show(id);}));
+_show((location.hash||'#overview').slice(1));
+document.querySelectorAll('input.filter').forEach(inp=>inp.addEventListener('input',()=>{
+const q=inp.value.trim().toLowerCase();const box=inp.closest('details');const tb=box&&box.querySelector('tbody');if(!tb)return;let n=0;
+tb.querySelectorAll('tr').forEach(tr=>{const v=!q||tr.textContent.toLowerCase().includes(q);tr.style.display=v?'':'none';if(v)n++;});
+const c=box.querySelector('.fcount');if(c)c.textContent=q?(n+' shown'):'';}));
 </script>
 """
 
@@ -331,6 +344,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 
     detail_sections = "".join(
         f"<details><summary>{_esc(sid)} / client {_esc(mandt)} — {len(data.rows_for(sid, mandt))} accounts</summary>"
+        "<div class='fbar'><input class='filter' placeholder='Filter by login...'> <span class='fcount muted'></span></div>"
         f"{_detail_table(data, sid, mandt)}</details>"
         for sid, mandt in data.systems
     )
