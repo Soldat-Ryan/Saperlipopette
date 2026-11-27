@@ -85,7 +85,7 @@ saperlipopette diff --sid PRD --mandant 310            # last two snapshots
 | `hashes export [--tool hashcat\|john\|both] [--sid] [--mandant] [--role R]...` | Export uncracked hashes, one file per kind/variant/role, with suggested commands. |
 | `wordlist cracked\|escalate\|context\|defaults [--sid] [--role R]... [--user-passwords] [--hide-pwd]` | Generate wordlists. |
 | `report excel\|html [--output] [--sid] [--mandant] [--hide-pwd]` | Generate the Excel or standalone HTML report. |
-| `users [--sid] [--mandant] [--active-only] [--dialog-only] [--pwned-only] [--status S]... [--suspicious-names] [--anomalies] [--unsafe-salt] [--hide-pwd] [--limit N]` | Accounts of the current snapshots with anomalies, status, lock, validity and reason (look-alikes first). |
+| `users [--sid] [--mandant] [--active-only] [--dialog-only] [--pwned-only] [--status S]... [--suspicious-names] [--anomalies] [--unsafe-salt] [--user U]... [--hide-pwd] [--limit N]` | Accounts of the current snapshots with anomalies, status, lock, validity and reason (look-alikes first). |
 | `stats [--sid] [--mandant]` | Counters per system/client: statuses, CODVN, user types, hashes per kind/variant/role, and accounts per **exact hash combination**. |
 | `diff --sid SID --mandant 100 [--label] [--from ID --to ID]` | Diff two snapshots (default: last two). |
 
@@ -190,8 +190,8 @@ saperlipopette report html  --sid DEV        # standalone offline page
   in [`RULES.md` §8](RULES.md#8-rights-suim--scope-and-limits).
 - **`report excel`** keeps the styled `{SID}-{MANDT}` detail sheet and adds `Summary` (multi-system,
   native bar/pie charts), `CODVN` (with the hash-combination table), `Critical rights` (compromised ×
-  critical-tcode matrix) and `Findings`. **`report html`** is a single self-contained offline page
-  (inline CSS, SVG charts, no CDN, no JS).
+  critical-tcode matrix) and `Findings`. **`report html`** is a single self-contained offline page (inline CSS, SVG charts, a nav
+  menu, click-to-copy logins/commands; no CDN, minimal JS used only for copy).
 
 ## Workspaces and snapshots
 

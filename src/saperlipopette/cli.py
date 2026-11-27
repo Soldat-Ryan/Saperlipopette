@@ -629,6 +629,10 @@ def users_cmd(
         bool,
         typer.Option("--unsafe-salt", help="BCODE/PASSCODE not exportable (BNAME unusable as salt)."),
     ] = False,
+    user: Annotated[
+        Optional[list[str]],
+        typer.Option("--user", "-u", help="Only accounts whose BNAME contains this (repeatable)."),
+    ] = None,
     hide_pwd: Annotated[bool, typer.Option("--hide-pwd", help="Mask passwords.")] = False,
     limit: Annotated[int, typer.Option("--limit", help="Show at most N accounts (0 = all).")] = 0,
 ) -> None:
@@ -647,6 +651,7 @@ def users_cmd(
             suspicious_names,
             anomalies,
             unsafe_salt,
+            bnames=user,
         )
     except KNOWN_ERRORS as exc:
         _fail(exc)

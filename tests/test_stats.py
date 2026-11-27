@@ -16,10 +16,10 @@ def test_hash_combo_any_combination():
     )
     # Non-canonical combinations must be reported as-is (no CODVN presumption).
     assert hash_combo_label([_h(Kind.PWDSALTEDHASH), _h(Kind.BCODE)]) == "BCODE+PWDSALTEDHASH"
-    assert hash_combo_label([_h(Kind.PWDSALTEDHASH)]) == "PWDSALTEDHASH"
-    assert hash_combo_label([_h(Kind.PASSCODE)]) == "PASSCODE"
-    assert hash_combo_label([_h(Kind.BCODE)]) == "BCODE"
-    assert hash_combo_label([]) == "none"
+    assert hash_combo_label([_h(Kind.PWDSALTEDHASH)]) == "PWDSALTEDHASH only"
+    assert hash_combo_label([_h(Kind.PASSCODE)]) == "PASSCODE only"
+    assert hash_combo_label([_h(Kind.BCODE)]) == "BCODE only"
+    assert hash_combo_label([]) == "no hash"
 
 
 def test_hash_combo_ignores_history_and_empty():

@@ -254,6 +254,7 @@ def filter_users(
     suspicious_names: bool = False,
     anomalies: bool = False,
     unsafe_salt: bool = False,
+    bnames: Iterable[str] | None = None,
 ) -> list[UserView]:
     wanted = {Status(s) for s in statuses} if statuses else None
     out = []
@@ -271,6 +272,8 @@ def filter_users(
         if anomalies and not u.has_anomaly:
             continue
         if unsafe_salt and not u.unsafe_salt_reason:
+            continue
+        if bnames and not any(b.lower() in u.bname.lower() for b in bnames):
             continue
         out.append(u)
     # look-alikes first: the most valuable oddity in a pentest
@@ -313,10 +316,14 @@ _COMBO_ORDER = (Kind.BCODE, Kind.PASSCODE, Kind.PWDSALTEDHASH)
 
 
 def hash_combo_label(hashes: list[HashRow]) -> str:
-    """The set of current password hashes an account holds, e.g. 'BCODE+PWDSALTEDHASH' or 'none'."""
+    """Current password hashes held, e.g. 'BCODE only', 'BCODE+PWDSALTEDHASH' or 'no hash'."""
     present = {h.kind for h in hashes if h.slot == 0 and h.value and h.kind in _COMBO_ORDER}
     parts = [k.value.upper() for k in _COMBO_ORDER if k in present]
-    return "+".join(parts) if parts else "none"
+    if not parts:
+        return "no hash"
+    if len(parts) == 1:
+        return f"{parts[0]} only"
+    return "+".join(parts)
 
 
 def compute_stats(
