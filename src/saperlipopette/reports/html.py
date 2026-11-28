@@ -236,7 +236,7 @@ nav.nav a.active{background:#eef2f7}
 table.sortable th{cursor:pointer}table.sortable th[data-dir=asc]::after{content:' ▲';font-size:9px}table.sortable th[data-dir=desc]::after{content:' ▼';font-size:9px}
 .slice{transition:opacity .15s}.legrow{border-radius:4px;padding:1px 3px}.legrow:hover{background:#eef2f7}
 .findings-wrap{display:flex;gap:20px;align-items:flex-start}
-.findings-nav{flex:0 0 240px;position:sticky;top:56px;max-height:82vh;overflow:auto;font-size:13px;border-right:1px solid #dbe4ee;padding-right:8px}
+.findings-nav{flex:0 0 240px;position:sticky;top:56px;max-height:82vh;overflow:auto;overscroll-behavior:contain;font-size:13px;border-right:1px solid #dbe4ee;padding-right:8px}
 .findings-nav a{display:block;color:var(--navy);text-decoration:none;padding:4px 6px;border-radius:5px}.findings-nav a:hover{background:#eef2f7}
 .findings-body{flex:1 1 auto;min-width:0}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 @media(max-width:800px){.findings-wrap{flex-direction:column}.findings-nav{position:static;flex:auto;border-right:none}}
@@ -258,6 +258,7 @@ _secs.forEach(s=>{s.style.display=s.id===id?'':'none';});
 _nav.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+id));window.scrollTo(0,0);}
 _nav.forEach(a=>a.addEventListener('click',(e)=>{e.preventDefault();const id=a.getAttribute('href').slice(1);history.replaceState(null,'','#'+id);_show(id);}));
 _show((location.hash||'#overview').slice(1));
+document.querySelectorAll('.findings-nav a').forEach(a=>a.addEventListener('click',(e)=>{e.preventDefault();const t=document.getElementById(a.getAttribute('href').slice(1));if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}}));
 function acctFilter(box){const table=box.querySelector('table');if(!table)return;
 const q=((box.querySelector('.filter')||{}).value||'').trim().toLowerCase();
 const sf=((box.querySelector('.sfilter')||{}).value)||'';
@@ -434,7 +435,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     detail_sections = "".join(
         f"<details><summary>{_esc(sid)} / client {_esc(mandt)} — {len(data.rows_for(sid, mandt))} accounts</summary>"
         "<div class='fbar'><input class='filter' placeholder='Filter by login...'> "
-        f"<span class='selwrap'><select class='sfilter'><option value=''>All statuses</option>{status_opts}</select></span> "
+        f"<span class='selwrap'><select class='sfilter' style='appearance:none;-webkit-appearance:none;"        "padding:5px 26px 5px 10px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;"        "background:#fff;color:#1b2733;cursor:pointer'>"        f"<option value=''>All statuses</option>{status_opts}</select></span> "
         "<span class='fcount muted'></span></div>"
         f"{_detail_table(data, sid, mandt, data.since)}</details>"
         for sid, mandt in data.systems
