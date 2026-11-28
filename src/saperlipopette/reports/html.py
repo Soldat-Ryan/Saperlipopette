@@ -233,7 +233,7 @@ tr:nth-child(even) td{background:#f0f4f8}
 .card{background:#fff;border:1px solid #dbe4ee;border-radius:8px;padding:14px 18px;min-width:150px}
 .card .n{font-size:26px;font-weight:700;color:var(--navy)}.card .l{color:var(--grey);font-size:12px}
 .charts{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
-.pie{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.legend{font-size:13px}.legend div{margin:3px 0}
+.pie{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.legend{font-size:13px}.legend div{margin:2px 0;padding:1px 5px;border-radius:4px}
 .statuslegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 4px;font-size:13px}
 .slegrow{cursor:pointer;border-radius:4px;padding:2px 8px;transition:opacity .15s}.slegrow:hover{background:#eef2f7}
 .slice,.seg{transition:opacity .15s}
@@ -309,8 +309,8 @@ const dir=th.dataset.dir==='asc'?'desc':'asc';
 if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return dir==='asc'?x-y:y-x;}
 return dir==='asc'?x.localeCompare(y):y.localeCompare(x);}).forEach(r=>tb.appendChild(r));}));
 document.querySelectorAll('.pie').forEach(p=>{const sl=[...p.querySelectorAll('[data-slice]')];const lg=[...p.querySelectorAll('[data-leg]')];
-const hi=(i)=>{sl.forEach(s=>s.style.opacity=(s.dataset.slice===i?'1':'.25'));lg.forEach(l=>{const on=l.dataset.leg===i;l.style.opacity=on?'1':'.4';l.style.fontWeight=on?'700':'';});};
-const rs=()=>{sl.forEach(s=>s.style.opacity='1');lg.forEach(l=>{l.style.opacity='1';l.style.fontWeight='';});};
+const hi=(i)=>{sl.forEach(s=>s.style.opacity=(s.dataset.slice===i?'1':'.25'));lg.forEach(l=>{const on=l.dataset.leg===i;l.style.opacity=on?'1':'.35';l.style.background=on?'#eef2f7':'';});};
+const rs=()=>{sl.forEach(s=>s.style.opacity='1');lg.forEach(l=>{l.style.opacity='1';l.style.background='';});};
 lg.forEach(l=>{l.addEventListener('mouseenter',()=>hi(l.dataset.leg));l.addEventListener('mouseleave',rs);});
 sl.forEach(s=>{s.style.cursor='pointer';s.addEventListener('mouseenter',()=>hi(s.dataset.slice));s.addEventListener('mouseleave',rs);});});
 (function(){const segs=[...document.querySelectorAll('.seg')];const blegs=[...document.querySelectorAll('.slegrow')];const out=document.getElementById('barreadout');
@@ -616,7 +616,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <main>
 <section id="overview"><div class="cards">{cards}</div>
 <h2>Overview</h2><div class="charts">
-<div style="flex:1 1 560px"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}{status_legend}<div id="barreadout" class="muted" style="min-height:18px;font-size:13px;margin-top:4px"></div></div>
+<div style="flex:0 1 700px"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}{status_legend}<div id="barreadout" class="muted" style="min-height:18px;font-size:13px;margin-top:4px"></div></div>
 <div style="flex:0 0 auto"><h3 class="muted">Accounts by status (overall)</h3>{_svg_pie(status_series, colors=status_colors)}</div>
 </div></section>
 {combo_html}
