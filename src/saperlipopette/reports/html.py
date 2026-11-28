@@ -228,10 +228,11 @@ button.cmd{font-size:12px;opacity:.55;margin-left:4px}
 .toast.show{opacity:1}
 nav.nav a.active{background:#eef2f7}
 .fbar{margin:8px 0}.filter{padding:5px 8px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;width:240px}
-.selwrap{position:relative;display:inline-block;margin-left:8px}
-.selwrap::after{content:'▾';position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:#627d98;font-size:11px}
-.sfilter{appearance:none;-webkit-appearance:none;padding:5px 26px 5px 10px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;background:#fff;color:#1b2733;cursor:pointer}
-.sfilter:hover{border-color:#9fb3c8}.sfilter:focus,.filter:focus{outline:none;border-color:#4098d7}
+.statusdd{position:relative;display:inline-block;margin-left:8px}
+.ddbtn{padding:5px 10px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;background:#fff;color:#1b2733;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.ddbtn:hover{border-color:#9fb3c8}.ddbtn:focus,.filter:focus{outline:none;border-color:#4098d7}.ddcaret{color:#627d98;font-size:11px}
+.ddmenu{position:absolute;z-index:10;top:calc(100% + 4px);left:0;min-width:180px;background:#fff;border:1px solid #cbd5e0;border-radius:8px;box-shadow:0 6px 20px rgba(36,59,83,.15);padding:4px;display:none}
+.ddmenu.open{display:block}.ddopt{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:5px;cursor:pointer;font-size:13px}.ddopt:hover{background:#eef2f7}
 .problems{margin:4px 0 10px}.problems li{margin:2px 0;font-size:13px}
 table.sortable th{cursor:pointer}table.sortable th[data-dir=asc]::after{content:' ▲';font-size:9px}table.sortable th[data-dir=desc]::after{content:' ▼';font-size:9px}
 .slice{transition:opacity .15s}.legrow{border-radius:4px;padding:1px 3px}.legrow:hover{background:#eef2f7}
@@ -261,14 +262,17 @@ _show((location.hash||'#overview').slice(1));
 document.querySelectorAll('.findings-nav a').forEach(a=>a.addEventListener('click',(e)=>{e.preventDefault();const t=document.getElementById(a.getAttribute('href').slice(1));if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}}));
 function acctFilter(box){const table=box.querySelector('table');if(!table)return;
 const q=((box.querySelector('.filter')||{}).value||'').trim().toLowerCase();
-const sf=((box.querySelector('.sfilter')||{}).value)||'';
+const dd=box.querySelector('.statusdd');const sf=dd?dd.getAttribute('data-value'):'';
 const heads=[...table.tHead.rows[0].cells].map(c=>c.textContent.trim());const sidx=heads.indexOf('Status');const bnidx=heads.indexOf('BNAME');let n=0;
 [...table.tBodies[0].rows].forEach(tr=>{const okq=!q||(bnidx>=0&&tr.cells[bnidx].textContent.toLowerCase().includes(q));
 const oks=!sf||(sidx>=0&&tr.cells[sidx].textContent.trim()===sf);const v=okq&&oks;tr.style.display=v?'':'none';if(v)n++;});
 const c=box.querySelector('.fcount');if(c)c.textContent=(q||sf)?(n+' shown'):'';}
 document.querySelectorAll('details .fbar').forEach(bar=>{const box=bar.closest('details');
 const i=bar.querySelector('.filter');if(i)i.addEventListener('input',()=>acctFilter(box));
-const se=bar.querySelector('.sfilter');if(se)se.addEventListener('change',()=>acctFilter(box));});
+const dd=bar.querySelector('.statusdd');if(dd){const btn=dd.querySelector('.ddbtn'),menu=dd.querySelector('.ddmenu');
+btn.addEventListener('click',(e)=>{e.stopPropagation();document.querySelectorAll('.ddmenu.open').forEach(m=>{if(m!==menu)m.classList.remove('open');});menu.classList.toggle('open');});
+dd.querySelectorAll('.ddopt').forEach(o=>o.addEventListener('click',()=>{dd.setAttribute('data-value',o.getAttribute('data-value'));btn.firstChild.textContent=o.textContent||'All statuses';menu.classList.remove('open');acctFilter(box);}));}});
+document.addEventListener('click',()=>document.querySelectorAll('.ddmenu.open').forEach(m=>m.classList.remove('open')));
 document.querySelectorAll('table.sortable th').forEach(th=>th.addEventListener('click',()=>{
 const table=th.closest('table'),tb=table.tBodies[0],idx=th.cellIndex,num=th.dataset.type==='num';
 const dir=th.dataset.dir==='asc'?'desc':'asc';
@@ -431,11 +435,17 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         else ""
     )
 
-    status_opts = "".join(f"<option>{_esc(s)}</option>" for s in STATUSES)
+    status_opts = "".join(
+        f"<div class='ddopt' data-value='{_attr(s)}'>"
+        f"<span class='dot' style='background:{STATUS_COLOR.get(s, '#829ab1')}'></span>{_esc(s)}</div>"
+        for s in STATUSES
+    )
     detail_sections = "".join(
         f"<details><summary>{_esc(sid)} / client {_esc(mandt)} — {len(data.rows_for(sid, mandt))} accounts</summary>"
         "<div class='fbar'><input class='filter' placeholder='Filter by login...'> "
-        f"<span class='selwrap'><select class='sfilter' style='appearance:none;-webkit-appearance:none;"        "padding:5px 26px 5px 10px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;"        "background:#fff;color:#1b2733;cursor:pointer'>"        f"<option value=''>All statuses</option>{status_opts}</select></span> "
+        "<span class='statusdd' data-value=''>"
+        "<button type='button' class='ddbtn'>All statuses<span class='ddcaret'>▾</span></button>"
+        f"<div class='ddmenu'><div class='ddopt' data-value=''>All statuses</div>{status_opts}</div></span> "
         "<span class='fcount muted'></span></div>"
         f"{_detail_table(data, sid, mandt, data.since)}</details>"
         for sid, mandt in data.systems
