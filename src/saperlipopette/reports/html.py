@@ -158,7 +158,9 @@ def _svg_stacked_bars(stats: list, width: int = 860) -> str:
                 f"<title>{_esc(st.sid)}/{_esc(st.mandt)} — {_esc(status)}: {c}</title></rect>"
             )
             x += w
-        parts.append(f"<text x='{x + 6:.1f}' y='{mid:.0f}' font-size='14' fill='#1b2733'>{st.accounts}</text>")
+        parts.append(
+            f"<text x='{x + 6:.1f}' y='{mid:.0f}' font-size='14' fill='#1b2733'>{st.accounts}</text>"
+        )
     return (
         f"<svg viewBox='0 0 {width} {height}' width='100%' role='img' style='max-width:{width}px'>"
         + "".join(parts)
@@ -333,6 +335,7 @@ DATA_HELP = """
 <tr><td>Password history (USH02)</td><td>SE16 / SE17</td><td>Same on USH02; import with <code>import ush02</code> (its hashes become history).</td></tr>
 <tr><td>Authorizations (SUIM)</td><td>SUIM</td><td>Users by authorization values / by transaction for the critical tcodes; export the user list.</td></tr>
 <tr><td>Password policy (RSPARAM)</td><td>SA38 &rarr; RSPARAM / RSPFPAR, or RZ11</td><td>Run the report (or read RZ11), export the parameter list; import with <code>import params</code>.</td></tr>
+<tr><td>Security policies (detail)</td><td>SECPOL, or SE16 on <code>SECPOL</code> / <code>SECPOLATTR</code></td><td>Transaction <code>SECPOL</code> shows each policy&rsquo;s attributes; or export tables <code>SECPOL</code> (policies) and <code>SECPOLATTR</code> (attribute &rarr; value). Not imported yet &mdash; USR02 only gives the per-user assignment.</td></tr>
 </tbody></table>
 <p class="muted">Then <code>saperlipopette import auto exports/*</code> auto-detects each file's type.</p>
 </section>
@@ -472,14 +475,14 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         else "<p class='muted'>No finding.</p>"
     )
     cracked_sc = [
-        sc for sc in data.scored
-        if sc.user.status.status.value == "cracked" and sc.user.status.password
+        sc for sc in data.scored if sc.user.status.status.value == "cracked" and sc.user.status.password
     ]
     pw_html = ""
     if cracked_sc:
         counts = Counter(sc.user.status.password for sc in cracked_sc)
         unique = len(counts)
         reused_accounts = sum(c for c in counts.values() if c >= 2)
+
         def _mask(pw: str) -> str:
             return chr(0x2022) * len(pw) if data.hide_pwd else pw
 
@@ -522,7 +525,9 @@ def build_html(data: ReportData, output: str | Path) -> Path:
             "<p class='muted'><b>No hash</b> means USR02 holds no BCODE/PASSCODE/PWDSALTEDHASH for the "
             "account: usually SSO / SNC / certificate-only logon, a password never set or cleared, or a "
             "purely technical account. It cannot be cracked — but confirm it cannot still log on another way.</p>"
-            f"<table class='wide'><thead><tr>{head}</tr></thead><tbody>{body}{foot}</tbody></table>" + pw_html + "</section>"
+            f"<table class='wide'><thead><tr>{head}</tr></thead><tbody>{body}{foot}</tbody></table>"
+            + pw_html
+            + "</section>"
         )
     else:
         combo_html = ""
