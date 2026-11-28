@@ -249,7 +249,7 @@ summary{cursor:pointer;font-weight:600;padding:6px 0}
 .pill{display:inline-block;background:#d6e2f0;border:1px solid #b9cbe0;border-radius:4px;padding:1px 7px;margin:1px 2px;font-size:12px;color:var(--navy)}
 table.fnd th{position:static;background:#5b7083}td.grp{background:#eef2f7;font-weight:600;color:var(--navy)}
 tr.tot td{border-top:2px solid #9fb3c8;background:#eef2f7}
-.mini{max-width:440px}.wide{max-width:760px}
+.mini{max-width:440px}.wide{max-width:980px}.wide td{white-space:normal}
 button.copy,button.cmd{font:inherit;border:none;background:none;cursor:pointer;color:var(--navy);padding:0}
 button.copy{font-weight:600;text-decoration:underline dotted}
 button.copy:hover,button.cmd:hover{color:#4098d7}
