@@ -185,7 +185,7 @@ def _svg_pie(series: list[tuple[str, int]], size: int = 240, colors: list[str] |
     cx = cy = size / 2
     r = size / 2 - 4
     angle = -math.pi / 2
-    slices = []
+    slices, legend = [], []
     for i, (label, v) in enumerate(series):
         frac = v / total
         a2 = angle + frac * 2 * math.pi
@@ -195,19 +195,23 @@ def _svg_pie(series: list[tuple[str, int]], size: int = 240, colors: list[str] |
         color = colors[i] if colors else PALETTE[i % len(PALETTE)]
         if frac >= 0.999:
             slices.append(
-                f"<circle class='slice' data-status='{_attr(label)}' data-count='{v}' data-total='{total}' data-scope='Overall' cx='{cx}' cy='{cy}' r='{r}' fill='{color}'>"
+                f"<circle class='slice' data-slice='{i}' cx='{cx}' cy='{cy}' r='{r}' fill='{color}'>"
                 f"<title>{_esc(label)}: {v}</title></circle>"
             )
         else:
             slices.append(
-                f"<path class='slice' data-status='{_attr(label)}' data-count='{v}' data-total='{total}' data-scope='Overall' d='M{cx},{cy} L{x1:.2f},{y1:.2f} "
+                f"<path class='slice' data-slice='{i}' d='M{cx},{cy} L{x1:.2f},{y1:.2f} "
                 f"A{r},{r} 0 {large},1 {x2:.2f},{y2:.2f} Z' fill='{color}'>"
                 f"<title>{_esc(label)}: {v}</title></path>"
             )
+        legend.append(
+            f"<div class='legrow' data-leg='{i}'><span class='sw' style='background:{color}'></span>"
+            f"{_esc(label)} — <b>{v}</b> ({frac * 100:.0f}%)</div>"
+        )
         angle = a2
     return (
-        f"<svg viewBox='0 0 {size} {size}' width='{size}' height='{size}' role='img' class='piechart'>"
-        f"{''.join(slices)}</svg>"
+        f"<div class='pie'><svg viewBox='0 0 {size} {size}' width='{size}' height='{size}' role='img'>"
+        f"{''.join(slices)}</svg><div class='legend'>{''.join(legend)}</div></div>"
     )
 
 
@@ -304,18 +308,19 @@ const dir=th.dataset.dir==='asc'?'desc':'asc';
 [...tb.rows].sort((a,b)=>{let x=a.cells[idx].textContent.trim(),y=b.cells[idx].textContent.trim();
 if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return dir==='asc'?x-y:y-x;}
 return dir==='asc'?x.localeCompare(y):y.localeCompare(x);}).forEach(r=>tb.appendChild(r));}));
-(function(){const marks=[...document.querySelectorAll('.slice,.seg')];const legs=[...document.querySelectorAll('.slegrow')];
-const out=document.getElementById('chartreadout');const DEF='Hover a status in the legend to highlight it; hover a slice or bar for its figures.';if(out)out.textContent=DEF;
-const read=(el)=>{if(!out||!el)return;const st=el.getAttribute('data-status'),c=+el.getAttribute('data-count')||0,t=+el.getAttribute('data-total')||0,sc=el.getAttribute('data-scope')||'';const p=t?Math.round(c*100/t):0;out.textContent=sc+' \u2014 '+st+': '+c+' ('+p+'%)';};
-const resetOut=()=>{if(out)out.textContent=DEF;};
-// legend hover: highlight that status across both charts
-const hiStatus=(st)=>{marks.forEach(m=>m.style.opacity=(m.getAttribute('data-status')===st?'1':'.18'));legs.forEach(l=>{const on=l.getAttribute('data-status')===st;l.style.opacity=on?'1':'.4';l.style.fontWeight=on?'700':'';});};
-const clearStatus=()=>{marks.forEach(m=>m.style.opacity='1');legs.forEach(l=>{l.style.opacity='1';l.style.fontWeight='';});};
-legs.forEach(l=>{l.addEventListener('mouseenter',()=>{hiStatus(l.getAttribute('data-status'));read(l);});l.addEventListener('mouseleave',()=>{clearStatus();resetOut();});});
-// element hover: outline just that element + show its own figures (no mass highlight)
-marks.forEach(m=>{m.style.cursor='pointer';
-m.addEventListener('mouseenter',()=>{m.style.stroke='#fff';m.style.strokeWidth='2';m.style.filter='brightness(1.08)';read(m);});
-m.addEventListener('mouseleave',()=>{m.style.stroke='';m.style.strokeWidth='';m.style.filter='';resetOut();});});})();
+document.querySelectorAll('.pie').forEach(p=>{const sl=[...p.querySelectorAll('[data-slice]')];const lg=[...p.querySelectorAll('[data-leg]')];
+const hi=(i)=>{sl.forEach(s=>s.style.opacity=(s.dataset.slice===i?'1':'.25'));lg.forEach(l=>{const on=l.dataset.leg===i;l.style.opacity=on?'1':'.4';l.style.fontWeight=on?'700':'';});};
+const rs=()=>{sl.forEach(s=>s.style.opacity='1');lg.forEach(l=>{l.style.opacity='1';l.style.fontWeight='';});};
+lg.forEach(l=>{l.addEventListener('mouseenter',()=>hi(l.dataset.leg));l.addEventListener('mouseleave',rs);});
+sl.forEach(s=>{s.style.cursor='pointer';s.addEventListener('mouseenter',()=>hi(s.dataset.slice));s.addEventListener('mouseleave',rs);});});
+(function(){const segs=[...document.querySelectorAll('.seg')];const blegs=[...document.querySelectorAll('.slegrow')];const out=document.getElementById('barreadout');
+const read=(el)=>{if(!out||!el)return;const st=el.getAttribute('data-status'),c=+el.getAttribute('data-count')||0,t=+el.getAttribute('data-total')||0,sc=el.getAttribute('data-scope')||'';const p=t?Math.round(c*100/t):0;out.textContent=sc+' \u2014 '+st+': '+c+' ('+p+'% of system)';};
+segs.forEach(s=>{s.style.cursor='pointer';
+s.addEventListener('mouseenter',()=>{s.style.stroke='#fff';s.style.strokeWidth='2';s.style.filter='brightness(1.08)';read(s);});
+s.addEventListener('mouseleave',()=>{s.style.stroke='';s.style.strokeWidth='';s.style.filter='';if(out)out.textContent='';});});
+const hiB=(st)=>segs.forEach(s=>s.style.opacity=(s.getAttribute('data-status')===st?'1':'.18'));
+const rsB=()=>segs.forEach(s=>s.style.opacity='1');
+blegs.forEach(l=>{l.style.cursor='pointer';l.addEventListener('mouseenter',()=>hiB(l.getAttribute('data-status')));l.addEventListener('mouseleave',rsB);});})();
 </script>
 """
 
@@ -611,9 +616,9 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <main>
 <section id="overview"><div class="cards">{cards}</div>
 <h2>Overview</h2><div class="charts">
-<div style="flex:1 1 560px"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}</div>
+<div style="flex:1 1 560px"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}{status_legend}<div id="barreadout" class="muted" style="min-height:18px;font-size:13px;margin-top:4px"></div></div>
 <div style="flex:0 0 auto"><h3 class="muted">Accounts by status (overall)</h3>{_svg_pie(status_series, colors=status_colors)}</div>
-</div><div id="chartreadout" class="muted" style="min-height:18px;font-size:13px;margin:8px 0 2px"></div>{status_legend}</section>
+</div></section>
 {combo_html}
 {policy_html}
 <section id="findings"><h2>Findings</h2>{findings_section}</section>
