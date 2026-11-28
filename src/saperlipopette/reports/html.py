@@ -314,8 +314,8 @@ const clearStatus=()=>{marks.forEach(m=>m.style.opacity='1');legs.forEach(l=>{l.
 legs.forEach(l=>{l.addEventListener('mouseenter',()=>{hiStatus(l.getAttribute('data-status'));read(l);});l.addEventListener('mouseleave',()=>{clearStatus();resetOut();});});
 // element hover: outline just that element + show its own figures (no mass highlight)
 marks.forEach(m=>{m.style.cursor='pointer';
-m.addEventListener('mouseenter',()=>{m.style.stroke='#243b53';m.style.strokeWidth='2';read(m);});
-m.addEventListener('mouseleave',()=>{m.style.stroke='';m.style.strokeWidth='';resetOut();});});})();
+m.addEventListener('mouseenter',()=>{m.style.stroke='#fff';m.style.strokeWidth='2';m.style.filter='brightness(1.08)';read(m);});
+m.addEventListener('mouseleave',()=>{m.style.stroke='';m.style.strokeWidth='';m.style.filter='';resetOut();});});})();
 </script>
 """
 
