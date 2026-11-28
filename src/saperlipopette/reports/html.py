@@ -6,6 +6,7 @@ from __future__ import annotations
 import html
 import math
 import re
+from collections import Counter
 from pathlib import Path
 
 from saperlipopette.hashes import STATUSES
@@ -154,6 +155,49 @@ def _svg_bars(series: list[tuple[str, int]], width: int = 860) -> str:
         + "".join(parts)
         + "</svg>"
     )
+
+
+def _svg_stacked_bars(stats: list, width: int = 860) -> str:
+    """One horizontal bar per system, segmented by account status (cracked / to_crack / ...)."""
+    if not stats:
+        return "<p class='muted'>No data.</p>"
+    maxv = max(st.accounts for st in stats) or 1
+    row_h, pad_l, pad_r, pad_t = 40, 200, 64, 12
+    height = pad_t * 2 + row_h * len(stats)
+    scale = (width - pad_l - pad_r) / maxv
+    parts = []
+    for i, st in enumerate(stats):
+        y = pad_t + i * row_h
+        mid = y + row_h / 2 + 4
+        parts.append(
+            f"<text x='{pad_l - 8}' y='{mid:.0f}' font-size='15' text-anchor='end' "
+            f"fill='#1b2733'>{_esc(st.sid)}/{_esc(st.mandt)}</text>"
+        )
+        x = pad_l
+        for status in STATUSES:
+            c = st.by_status.get(status, 0)
+            if not c:
+                continue
+            w = c * scale
+            color = STATUS_COLOR.get(status, "#6c6c6c")
+            parts.append(
+                f"<rect x='{x:.1f}' y='{y + 6}' width='{w:.1f}' height='{row_h - 14}' fill='{color}'>"
+                f"<title>{_esc(st.sid)}/{_esc(st.mandt)} — {_esc(status)}: {c}</title></rect>"
+            )
+            x += w
+        parts.append(f"<text x='{x + 6:.1f}' y='{mid:.0f}' font-size='14' fill='#1b2733'>{st.accounts}</text>")
+    return (
+        f"<svg viewBox='0 0 {width} {height}' width='100%' role='img' style='max-width:{width}px'>"
+        + "".join(parts)
+        + "</svg>"
+    )
+
+
+def _status_legend(status_series: list[tuple[str, int]]) -> str:
+    return "<div class='legend'>" + "".join(
+        f"<div><span class='sw' style='background:{STATUS_COLOR.get(k, '#6c6c6c')}'></span>{_esc(k)}</div>"
+        for k, _ in status_series
+    ) + "</div>"
 
 
 def _svg_pie(series: list[tuple[str, int]], size: int = 240, colors: list[str] | None = None) -> str:
@@ -440,6 +484,29 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         if findings_html
         else "<p class='muted'>No finding.</p>"
     )
+    cracked_sc = [
+        sc for sc in data.scored
+        if sc.user.status.status.value == "cracked" and sc.user.status.password
+    ]
+    pw_html = ""
+    if cracked_sc:
+        counts = Counter(sc.user.status.password for sc in cracked_sc)
+        unique = len(counts)
+        reused_accounts = sum(c for c in counts.values() if c >= 2)
+        def _mask(pw: str) -> str:
+            return chr(0x2022) * len(pw) if data.hide_pwd else pw
+
+        pw_rows = "".join(
+            f"<tr><td>{rank}</td><td><code>{_esc(_mask(pw))}</code></td><td>{c}</td></tr>"
+            for rank, (pw, c) in enumerate(counts.most_common(12), 1)
+        )
+        pw_html = (
+            "<h3 class='muted'>Password reuse &amp; most common passwords</h3>"
+            f"<p class='muted'>{len(cracked_sc)} cracked account(s) use {unique} distinct password(s); "
+            f"{reused_accounts} account(s) share a password with at least one other.</p>"
+            "<table class='mini'><thead><tr><th>#</th><th>Password</th><th>Accounts</th></tr></thead>"
+            f"<tbody>{pw_rows}</tbody></table>"
+        )
     combo_totals: dict[str, int] = {}
     for st in data.stats:
         for k, v in st.by_hash_combo.items():
@@ -468,7 +535,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
             "<p class='muted'><b>No hash</b> means USR02 holds no BCODE/PASSCODE/PWDSALTEDHASH for the "
             "account: usually SSO / SNC / certificate-only logon, a password never set or cleared, or a "
             "purely technical account. It cannot be cracked — but confirm it cannot still log on another way.</p>"
-            f"<table class='wide'><thead><tr>{head}</tr></thead><tbody>{body}{foot}</tbody></table></section>"
+            f"<table class='wide'><thead><tr>{head}</tr></thead><tbody>{body}{foot}</tbody></table>" + pw_html + "</section>"
         )
     else:
         combo_html = ""
@@ -553,6 +620,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 
     big_note = " · large dataset — the Excel report may open faster" if data.total_accounts > 10_000 else ""
     status_colors = [STATUS_COLOR.get(k, "#6c6c6c") for k, _ in status_series]
+    status_legend = _status_legend(status_series)
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Saperlipopette report</title><style>{CSS}</style></head><body>
@@ -561,8 +629,8 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <main>
 <section id="overview"><div class="cards">{cards}</div>
 <h2>Overview</h2><div class="charts">
-<div style="flex:0 1 720px"><h3 class="muted">Accounts by system</h3>{_svg_bars(sys_series)}</div>
-<div style="flex:0 0 auto"><h3 class="muted">Accounts by status</h3>{_svg_pie(status_series, colors=status_colors)}</div>
+<div style="flex:1 1 560px"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}{status_legend}</div>
+<div style="flex:0 0 auto"><h3 class="muted">Accounts by status (overall)</h3>{_svg_pie(status_series, colors=status_colors)}</div>
 </div></section>
 {combo_html}
 {policy_html}
