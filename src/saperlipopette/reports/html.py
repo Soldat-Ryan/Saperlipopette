@@ -79,26 +79,30 @@ def _finding_row(item: str) -> str:
 
 
 def _finding_grouped(f: object) -> str:
-    """Group a finding's accounts by the problem text after ': ' (used for the policy finding)."""
+    """Group the policy finding by problem type: a summary list, then colour-banded groups."""
     groups: dict[str, list[str]] = {}
     for it in f.items:
         label, _, note = it.partition(": ")
         groups.setdefault(note or "-", []).append(label)
+    ordered = sorted(groups.items(), key=lambda kv: -len(kv[1]))
+    summary = "".join(
+        f"<li>{_esc(note)} <span class='pill'>{len(labels)}</span></li>" for note, labels in ordered
+    )
     parts = []
-    for note, labels in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+    for gi, (note, labels) in enumerate(ordered):
+        color = PALETTE[gi % len(PALETTE)]
         rows = []
         for label in labels:
             m = re.match(r"^(\S+/\d{1,4})\s+(.*)$", label)
             sysid, login = (m.group(1), m.group(2)) if m else ("", label)
-            rows.append(
-                f"<tr><td class='muted'>{_esc(sysid)}</td><td>{_finding_copy(login)}</td><td></td></tr>"
-            )
+            rows.append(f"<tr><td class='muted'>{_esc(sysid)}</td><td>{_finding_copy(login)}</td></tr>")
         parts.append(
-            f"<tr><td colspan='3' class='grp'>{_esc(note)} <span class='pill'>{len(labels)}</span></td></tr>"
-            + "".join(rows)
+            f"<tr><td colspan='2' class='grp' style='background:{color};color:#fff'>{_esc(note)} "
+            f"<span class='pill'>{len(labels)}</span></td></tr>" + "".join(rows)
         )
     return (
-        "<table class='fnd'><thead><tr><th>System</th><th>Account</th><th></th></tr></thead>"
+        "<p class='muted'>Problem types:</p><ul class='problems'>" + summary + "</ul>"
+        "<table class='fnd'><thead><tr><th>System</th><th>Account</th></tr></thead>"
         f"<tbody>{''.join(parts)}</tbody></table>"
     )
 
@@ -195,7 +199,7 @@ tr:nth-child(even) td{background:#f0f4f8}
 .cards{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0}
 .card{background:#fff;border:1px solid #dbe4ee;border-radius:8px;padding:14px 18px;min-width:150px}
 .card .n{font-size:26px;font-weight:700;color:var(--navy)}.card .l{color:var(--grey);font-size:12px}
-.charts{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start}
+.charts{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
 .pie{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.legend{font-size:13px}.legend div{margin:3px 0}
 .sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .sev{display:inline-block;padding:1px 8px;border-radius:10px;color:#fff;font-size:11px;font-weight:700}
@@ -214,8 +218,10 @@ button.cmd{font-size:12px;opacity:.55;margin-left:4px}
 .toast.show{opacity:1}
 nav.nav a.active{background:#eef2f7}
 .fbar{margin:8px 0}.filter{padding:5px 8px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;width:240px}
-.sfilter{padding:5px 8px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;margin-left:8px}
-table.sortable th{cursor:pointer}table.sortable th[data-dir=asc]::after{content:' \25b2';font-size:9px}table.sortable th[data-dir=desc]::after{content:' \25bc';font-size:9px}
+.sfilter{padding:5px 10px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;background:#fff;color:#1b2733;cursor:pointer;margin-left:8px}
+.sfilter:hover{border-color:#9fb3c8}.sfilter:focus,.filter:focus{outline:none;border-color:#4098d7}
+.problems{margin:4px 0 10px}.problems li{margin:2px 0;font-size:13px}
+table.sortable th{cursor:pointer}table.sortable th[data-dir=asc]::after{content:' ▲';font-size:9px}table.sortable th[data-dir=desc]::after{content:' ▼';font-size:9px}
 .slice{transition:opacity .15s}.legrow{border-radius:4px;padding:1px 3px}.legrow:hover{background:#eef2f7}
 .findings-wrap{display:flex;gap:20px;align-items:flex-start}
 .findings-nav{flex:0 0 240px;position:sticky;top:56px;max-height:82vh;overflow:auto;font-size:13px;border-right:1px solid #dbe4ee;padding-right:8px}
@@ -243,8 +249,8 @@ _show((location.hash||'#overview').slice(1));
 function acctFilter(box){const table=box.querySelector('table');if(!table)return;
 const q=((box.querySelector('.filter')||{}).value||'').trim().toLowerCase();
 const sf=((box.querySelector('.sfilter')||{}).value)||'';
-const heads=[...table.tHead.rows[0].cells].map(c=>c.textContent.trim());const sidx=heads.indexOf('Status');let n=0;
-[...table.tBodies[0].rows].forEach(tr=>{const okq=!q||tr.textContent.toLowerCase().includes(q);
+const heads=[...table.tHead.rows[0].cells].map(c=>c.textContent.trim());const sidx=heads.indexOf('Status');const bnidx=heads.indexOf('BNAME');let n=0;
+[...table.tBodies[0].rows].forEach(tr=>{const okq=!q||(bnidx>=0&&tr.cells[bnidx].textContent.toLowerCase().includes(q));
 const oks=!sf||(sidx>=0&&tr.cells[sidx].textContent.trim()===sf);const v=okq&&oks;tr.style.display=v?'':'none';if(v)n++;});
 const c=box.querySelector('.fcount');if(c)c.textContent=(q||sf)?(n+' shown'):'';}
 document.querySelectorAll('details .fbar').forEach(bar=>{const box=bar.closest('details');
@@ -258,9 +264,11 @@ const dir=th.dataset.dir==='asc'?'desc':'asc';
 if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return dir==='asc'?x-y:y-x;}
 return dir==='asc'?x.localeCompare(y):y.localeCompare(x);}).forEach(r=>tb.appendChild(r));}));
 document.querySelectorAll('.pie').forEach(p=>{const sl=[...p.querySelectorAll('[data-slice]')];
-p.querySelectorAll('[data-leg]').forEach(leg=>{
-leg.addEventListener('mouseenter',()=>sl.forEach(s=>s.style.opacity=(s.dataset.slice===leg.dataset.leg?'1':'.25')));
-leg.addEventListener('mouseleave',()=>sl.forEach(s=>s.style.opacity='1'));});});
+const lg=[...p.querySelectorAll('[data-leg]')];
+const hi=(i)=>{sl.forEach(s=>s.style.opacity=(s.dataset.slice===i?'1':'.25'));lg.forEach(l=>l.style.background=(l.dataset.leg===i?'#eef2f7':''));};
+const rs=()=>{sl.forEach(s=>s.style.opacity='1');lg.forEach(l=>l.style.background='');};
+lg.forEach(l=>{l.addEventListener('mouseenter',()=>hi(l.dataset.leg));l.addEventListener('mouseleave',rs);});
+sl.forEach(s=>{s.style.cursor='pointer';s.addEventListener('mouseenter',()=>hi(s.dataset.slice));s.addEventListener('mouseleave',rs);});});
 </script>
 """
 
@@ -433,8 +441,8 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <main>
 <section id="overview"><div class="cards">{cards}</div>
 <h2>Overview</h2><div class="charts">
-<div style="flex:1 1 480px"><h3 class="muted">Accounts by system</h3>{_svg_bars(sys_series)}</div>
-<div style="flex:0 1 auto"><h3 class="muted">Accounts by status</h3>{_svg_pie(status_series, colors=status_colors)}</div>
+<div style="flex:0 1 720px"><h3 class="muted">Accounts by system</h3>{_svg_bars(sys_series)}</div>
+<div style="flex:0 0 auto"><h3 class="muted">Accounts by status</h3>{_svg_pie(status_series, colors=status_colors)}</div>
 </div></section>
 {combo_html}
 <section id="findings"><h2>Findings</h2>{findings_section}</section>
