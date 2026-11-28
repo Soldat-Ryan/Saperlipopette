@@ -490,7 +490,9 @@ def build_html(data: ReportData, output: str | Path) -> Path:
                     if note
                     else "<span class='b' style='background:#3eb489;color:#fff'>ok</span>"
                 )
-                rows += f"<tr><td><code>{_esc(name)}</code></td><td>{_esc(pol[name])}</td><td>{flag}</td></tr>"
+                rows += (
+                    f"<tr><td><code>{_esc(name)}</code></td><td>{_esc(pol[name])}</td><td>{flag}</td></tr>"
+                )
         param_blocks.append(
             f"<h3 class='muted'>{_esc(psid)} — instance parameters</h3>"
             "<table class='wide'><thead><tr><th>Parameter</th><th>Value</th><th>Assessment</th></tr>"
@@ -517,7 +519,9 @@ def build_html(data: ReportData, output: str | Path) -> Path:
             "<p class='muted'>Read from the <code>SECURITY_POLICY</code> column of the USR02 export. "
             "These accounts carry an individual security policy (NetWeaver 7.31+) that "
             "can override the instance parameters above — evaluate them against their own policy, "
-            "not the global one.</p>"
+            "not the global one. Each policy\u2019s actual rules live in transaction "
+            "<code>SECPOL</code> (tables <code>SECPOL</code> / <code>SECPOLATTR</code>), "
+            "not in USR02.</p>"
             "<table class='mini'><thead><tr><th>Policy</th><th>Accounts</th></tr></thead>"
             f"<tbody>{sp_rows}</tbody></table>"
         )
