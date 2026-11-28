@@ -158,16 +158,18 @@ def _svg_pie(series: list[tuple[str, int]], size: int = 240, colors: list[str] |
         color = colors[i] if colors else PALETTE[i % len(PALETTE)]
         if frac >= 0.999:
             slices.append(
-                f"<circle cx='{cx}' cy='{cy}' r='{r}' fill='{color}'><title>{_esc(label)}: {v}</title></circle>"
+                f"<circle class='slice' data-slice='{i}' cx='{cx}' cy='{cy}' r='{r}' fill='{color}'>"
+                f"<title>{_esc(label)}: {v}</title></circle>"
             )
         else:
             slices.append(
-                f"<path d='M{cx},{cy} L{x1:.2f},{y1:.2f} A{r},{r} 0 {large},1 {x2:.2f},{y2:.2f} Z' fill='{color}'>"
+                f"<path class='slice' data-slice='{i}' d='M{cx},{cy} L{x1:.2f},{y1:.2f} "
+                f"A{r},{r} 0 {large},1 {x2:.2f},{y2:.2f} Z' fill='{color}'>"
                 f"<title>{_esc(label)}: {v}</title></path>"
             )
         legend.append(
-            f"<div><span class='sw' style='background:{color}'></span>{_esc(label)} — "
-            f"<b>{v}</b> ({frac * 100:.0f}%)</div>"
+            f"<div class='legrow' data-leg='{i}'><span class='sw' style='background:{color}'></span>"
+            f"{_esc(label)} — <b>{v}</b> ({frac * 100:.0f}%)</div>"
         )
         angle = a2
     return (
@@ -183,7 +185,7 @@ header{background:var(--navy);color:#fff;padding:20px 28px}header h1{margin:0;fo
 nav.nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #dbe4ee;display:flex;flex-wrap:wrap;gap:4px;padding:8px 28px}
 nav.nav a{color:var(--navy);text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border-radius:6px}
 nav.nav a:hover{background:#eef2f7}
-main{max-width:1200px;margin:0 auto;padding:20px 28px}
+main{max-width:1600px;margin:0 auto;padding:20px 28px}
 h2{color:var(--navy);border-bottom:2px solid #dbe4ee;padding-bottom:6px;margin-top:40px;scroll-margin-top:52px}
 section{scroll-margin-top:52px}
 table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0;background:#fff}
@@ -212,6 +214,14 @@ button.cmd{font-size:12px;opacity:.55;margin-left:4px}
 .toast.show{opacity:1}
 nav.nav a.active{background:#eef2f7}
 .fbar{margin:8px 0}.filter{padding:5px 8px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;width:240px}
+.sfilter{padding:5px 8px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;margin-left:8px}
+table.sortable th{cursor:pointer}table.sortable th[data-dir=asc]::after{content:' \25b2';font-size:9px}table.sortable th[data-dir=desc]::after{content:' \25bc';font-size:9px}
+.slice{transition:opacity .15s}.legrow{border-radius:4px;padding:1px 3px}.legrow:hover{background:#eef2f7}
+.findings-wrap{display:flex;gap:20px;align-items:flex-start}
+.findings-nav{flex:0 0 240px;position:sticky;top:56px;max-height:82vh;overflow:auto;font-size:13px;border-right:1px solid #dbe4ee;padding-right:8px}
+.findings-nav a{display:block;color:var(--navy);text-decoration:none;padding:4px 6px;border-radius:5px}.findings-nav a:hover{background:#eef2f7}
+.findings-body{flex:1 1 auto;min-width:0}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+@media(max-width:800px){.findings-wrap{flex-direction:column}.findings-nav{position:static;flex:auto;border-right:none}}
 """
 
 JS = """
@@ -230,10 +240,27 @@ _secs.forEach(s=>{s.style.display=s.id===id?'':'none';});
 _nav.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+id));window.scrollTo(0,0);}
 _nav.forEach(a=>a.addEventListener('click',(e)=>{e.preventDefault();const id=a.getAttribute('href').slice(1);history.replaceState(null,'','#'+id);_show(id);}));
 _show((location.hash||'#overview').slice(1));
-document.querySelectorAll('input.filter').forEach(inp=>inp.addEventListener('input',()=>{
-const q=inp.value.trim().toLowerCase();const box=inp.closest('details');const tb=box&&box.querySelector('tbody');if(!tb)return;let n=0;
-tb.querySelectorAll('tr').forEach(tr=>{const v=!q||tr.textContent.toLowerCase().includes(q);tr.style.display=v?'':'none';if(v)n++;});
-const c=box.querySelector('.fcount');if(c)c.textContent=q?(n+' shown'):'';}));
+function acctFilter(box){const table=box.querySelector('table');if(!table)return;
+const q=((box.querySelector('.filter')||{}).value||'').trim().toLowerCase();
+const sf=((box.querySelector('.sfilter')||{}).value)||'';
+const heads=[...table.tHead.rows[0].cells].map(c=>c.textContent.trim());const sidx=heads.indexOf('Status');let n=0;
+[...table.tBodies[0].rows].forEach(tr=>{const okq=!q||tr.textContent.toLowerCase().includes(q);
+const oks=!sf||(sidx>=0&&tr.cells[sidx].textContent.trim()===sf);const v=okq&&oks;tr.style.display=v?'':'none';if(v)n++;});
+const c=box.querySelector('.fcount');if(c)c.textContent=(q||sf)?(n+' shown'):'';}
+document.querySelectorAll('details .fbar').forEach(bar=>{const box=bar.closest('details');
+const i=bar.querySelector('.filter');if(i)i.addEventListener('input',()=>acctFilter(box));
+const se=bar.querySelector('.sfilter');if(se)se.addEventListener('change',()=>acctFilter(box));});
+document.querySelectorAll('table.sortable th').forEach(th=>th.addEventListener('click',()=>{
+const table=th.closest('table'),tb=table.tBodies[0],idx=th.cellIndex,num=th.dataset.type==='num';
+const dir=th.dataset.dir==='asc'?'desc':'asc';
+[...th.parentElement.cells].forEach(c=>{if(c!==th)c.removeAttribute('data-dir');});th.dataset.dir=dir;
+[...tb.rows].sort((a,b)=>{let x=a.cells[idx].textContent.trim(),y=b.cells[idx].textContent.trim();
+if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return dir==='asc'?x-y:y-x;}
+return dir==='asc'?x.localeCompare(y):y.localeCompare(x);}).forEach(r=>tb.appendChild(r));}));
+document.querySelectorAll('.pie').forEach(p=>{const sl=[...p.querySelectorAll('[data-slice]')];
+p.querySelectorAll('[data-leg]').forEach(leg=>{
+leg.addEventListener('mouseenter',()=>sl.forEach(s=>s.style.opacity=(s.dataset.slice===leg.dataset.leg?'1':'.25')));
+leg.addEventListener('mouseleave',()=>sl.forEach(s=>s.style.opacity='1'));});});
 </script>
 """
 
@@ -274,16 +301,26 @@ Higher = attack first; it is the sort order of the table.</li>
 
 def _detail_table(data: ReportData, sid: str, mandt: str, since: str | None = None) -> str:
     rows = data.rows_for(sid, mandt)
-    bn_col = DETAIL_COLUMNS.index("BNAME")
-    crk_col = DETAIL_COLUMNS.index("Cracked")
+    if not rows:
+        return "<p class='muted'>No account.</p>"
     since10 = (since or "")[:10]
+    crk_col = DETAIL_COLUMNS.index("Cracked")
+    bn_col = DETAIL_COLUMNS.index("BNAME")
     badge_cols = {DETAIL_COLUMNS.index(n) for n in _BADGE_COLS}
-    head = "".join(f"<th>{_esc(c)}</th>" for c in DETAIL_COLUMNS)
+    num_cols = {DETAIL_COLUMNS.index("Score")}
+    # keep only columns with at least one non-empty value (drops e.g. Cracked when nothing is cracked)
+    keep = [i for i in range(len(DETAIL_COLUMNS)) if any((r[i] or "").strip() for r in rows)]
+    head_cells = []
+    for i in keep:
+        t = " data-type='num'" if i in num_cols else ""
+        head_cells.append(f"<th{t}>{_esc(DETAIL_COLUMNS[i])}</th>")
+    head = "".join(head_cells)
     body = []
     for row in rows:
         is_new = bool(since10) and bool(row[crk_col]) and row[crk_col] >= since10
         cells = []
-        for i, v in enumerate(row):
+        for i in keep:
+            v = row[i]
             if i == bn_col:
                 cmd = f"saperlipopette users --sid {sid} -m {mandt} -u '{v}'"
                 nb = " <span class='b' style='background:#d1495b;color:#fff'>NEW</span>" if is_new else ""
@@ -297,7 +334,10 @@ def _detail_table(data: ReportData, sid: str, mandt: str, since: str | None = No
             else:
                 cells.append(f"<td>{_esc(v)}</td>")
         body.append("<tr>" + "".join(cells) + "</tr>")
-    return f"<div class='scroll'><table><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table></div>"
+    return (
+        "<div class='scroll'><table class='acct sortable'><thead><tr>"
+        f"{head}</tr></thead><tbody>{''.join(body)}</tbody></table></div>"
+    )
 
 
 def build_html(data: ReportData, output: str | Path) -> Path:
@@ -332,10 +372,23 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         note = f"<p class='muted'>{_esc(f.note)}</p>" if f.note else ""
         owasp = f"<p class='muted'>OWASP SAP Pentest Playbook — {_esc(f.owasp)}</p>" if f.owasp else ""
         findings_html.append(
-            f"<details open><summary><span class='sev' style='background:{color}'>{_esc(f.severity)}</span> "
+            f"<details open id='finding-{_esc(f.key)}' style='scroll-margin-top:60px'>"
+            f"<summary><span class='sev' style='background:{color}'>{_esc(f.severity)}</span> "
             f"{_esc(f.title)} <span class='pill'>{f.count}</span></summary>{note}{owasp}{body}{more}</details>"
         )
 
+    fnav = "".join(
+        f"<a href='#finding-{_esc(f.key)}'>"
+        f"<span class='dot' style='background:{SEV_COLOR.get(f.severity, '#2a6fb0')}'></span>"
+        f"{_esc(f.title)} <span class='pill'>{f.count}</span></a>"
+        for f in data.findings
+    )
+    findings_section = (
+        f"<div class='findings-wrap'><nav class='findings-nav'>{fnav}</nav>"
+        f"<div class='findings-body'>{''.join(findings_html)}</div></div>"
+        if findings_html
+        else "<p class='muted'>No finding.</p>"
+    )
     combo_totals: dict[str, int] = {}
     for st in data.stats:
         for k, v in st.by_hash_combo.items():
@@ -354,9 +407,12 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         else ""
     )
 
+    status_opts = "".join(f"<option>{_esc(s)}</option>" for s in STATUSES)
     detail_sections = "".join(
         f"<details><summary>{_esc(sid)} / client {_esc(mandt)} — {len(data.rows_for(sid, mandt))} accounts</summary>"
-        "<div class='fbar'><input class='filter' placeholder='Filter by login...'> <span class='fcount muted'></span></div>"
+        "<div class='fbar'><input class='filter' placeholder='Filter by login...'> "
+        f"<select class='sfilter'><option value=''>All statuses</option>{status_opts}</select> "
+        "<span class='fcount muted'></span></div>"
         f"{_detail_table(data, sid, mandt, data.since)}</details>"
         for sid, mandt in data.systems
     )
@@ -381,7 +437,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <div style="flex:0 1 auto"><h3 class="muted">Accounts by status</h3>{_svg_pie(status_series, colors=status_colors)}</div>
 </div></section>
 {combo_html}
-<section id="findings"><h2>Findings</h2>{"".join(findings_html) or "<p class='muted'>No finding.</p>"}</section>
+<section id="findings"><h2>Findings</h2>{findings_section}</section>
 <section id="accounts"><h2>Accounts</h2><p class="muted">Click a login to copy it, or ⧉ to copy the CLI command that shows that account.</p>{detail_sections}</section>
 {LEGEND}
 </main>
