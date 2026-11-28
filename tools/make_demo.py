@@ -7,6 +7,7 @@ lights up. Formats reuse tests/fixtures/synth.py writers (SE16, SE16N, SE17) + S
 
 Run:  python3 tools/make_demo.py     (writes ./demo/)
 """
+
 from __future__ import annotations
 
 import base64
@@ -59,13 +60,41 @@ def h_issha(pw, iters=1024, algo="sha1"):
     return f"{{x-{tag}, {iters}}}" + base64.b64encode(d + salt).decode()
 
 
-KINDS = {"A": ("B",), "B": ("B",), "F": ("P",), "G": ("B", "P"),
-         "H": ("S",), "I": ("B", "P", "S"), "X": ()}  # B=BCODE P=PASSCODE S=SALTED
+KINDS = {
+    "A": ("B",),
+    "B": ("B",),
+    "F": ("P",),
+    "G": ("B", "P"),
+    "H": ("S",),
+    "I": ("B", "P", "S"),
+    "X": (),
+}  # B=BCODE P=PASSCODE S=SALTED
 
-WEAK = ["dragon", "monkey", "shadow", "master", "hunter", "ranger", "falcon",
-        "orange", "purple", "soccer", "hello123", "abc12345", "qwerty", "iloveyou"]
-DEFAULTS = {"SAP*": "PASS", "DDIC": "19920706", "SAPCPIC": "ADMIN", "TMSADM": "ADMIN",
-            "EARLYWATCH": "SUPPORT", "SMD_ADMIN": "init1234", "SOLMAN_ADMIN": "init1234"}
+WEAK = [
+    "dragon",
+    "monkey",
+    "shadow",
+    "master",
+    "hunter",
+    "ranger",
+    "falcon",
+    "orange",
+    "purple",
+    "soccer",
+    "hello123",
+    "abc12345",
+    "qwerty",
+    "iloveyou",
+]
+DEFAULTS = {
+    "SAP*": "PASS",
+    "DDIC": "19920706",
+    "SAPCPIC": "ADMIN",
+    "TMSADM": "ADMIN",
+    "EARLYWATCH": "SUPPORT",
+    "SMD_ADMIN": "init1234",
+    "SOLMAN_ADMIN": "init1234",
+}
 
 cracked_pw: dict[str, str] = {}  # pw -> itself, collected for demo.wordlist
 
@@ -99,27 +128,32 @@ C1, C2, C3 = "100", "200", "300"
 
 # ---- named / special accounts in client 100 ----
 # default-password standard accounts (detected offline, no cracking needed)
-for bn, dpw in [("SAP*", "PASS"), ("DDIC", "19920706"), ("SAPCPIC", "ADMIN"),
-                ("TMSADM", "ADMIN"), ("EARLYWATCH", "SUPPORT"), ("SMD_ADMIN", "init1234")]:
-    cv = {"SAP*": "B", "DDIC": "I", "SAPCPIC": "G", "TMSADM": "I",
-          "EARLYWATCH": "H", "SMD_ADMIN": "I"}[bn]
+for bn, dpw in [
+    ("SAP*", "PASS"),
+    ("DDIC", "19920706"),
+    ("SAPCPIC", "ADMIN"),
+    ("TMSADM", "ADMIN"),
+    ("EARLYWATCH", "SUPPORT"),
+    ("SMD_ADMIN", "init1234"),
+]:
+    cv = {"SAP*": "B", "DDIC": "I", "SAPCPIC": "G", "TMSADM": "I", "EARLYWATCH": "H", "SMD_ADMIN": "I"}[bn]
     ust = "C" if bn in ("SAPCPIC", "TMSADM") else ("S" if bn == "SMD_ADMIN" else "A")
     rows.append(build(C1, bn, cv, ust, pw=dpw))
 
 # a cracked dialog admin used across SUIM lists
-rows.append(build(C1, "Z_BASIS_ADM", "I", "A", pw="monkey"))            # cracked
+rows.append(build(C1, "Z_BASIS_ADM", "I", "A", pw="monkey"))  # cracked
 cracked_pw["monkey"] = "monkey"
-rows.append(build(C1, "J.MARTIN", "G", "A", pw="dragon"))               # cracked (PASSCODE)
+rows.append(build(C1, "J.MARTIN", "G", "A", pw="dragon"))  # cracked (PASSCODE)
 cracked_pw["dragon"] = "dragon"
-rows.append(build(C1, "P.DURAND", "I", "A", pw="Summer2024!"))          # partial (BCODE only)
-rows.append(build(C1, "C.PETIT", "H", "A", pw=strong()))               # strong -> to_crack
+rows.append(build(C1, "P.DURAND", "I", "A", pw="Summer2024!"))  # partial (BCODE only)
+rows.append(build(C1, "C.PETIT", "H", "A", pw=strong()))  # strong -> to_crack
 
 # state / tamper showcases
-rows.append(build(C1, "SSO_ONLY", "X", "A"))                            # password logon disabled
+rows.append(build(C1, "SSO_ONLY", "X", "A"))  # password logon disabled
 rows.append(build(C1, "LOCKED_ADM", "I", "A", pw=strong(), UFLAG="192"))
 rows.append(build(C1, "EXPIRED_USR", "H", "A", pw=strong(), GLTGB="01.01.2021"))
 rows.append(build(C1, "FUTURE_USR", "H", "A", pw=strong(), GLTGV="01.01.2099"))
-rows.append(build(C1, "REF_TEMPLATE", "H", "L", pw=strong()))          # reference user
+rows.append(build(C1, "REF_TEMPLATE", "H", "L", pw=strong()))  # reference user
 # iSSHA-512 / PWDSALTEDHASH mode 35000 (a handful; N.ROUSSEL is crackable to show -m 35000)
 rows.append(build(C1, "BATCH_SVC", "H", "S", pw=strong(), issha512=True))
 rows.append(build(C1, "SVC_ARCHIVE", "H", "S", pw=strong(), issha512=True))
@@ -128,15 +162,16 @@ rows.append(build(C1, "N.ROUSSEL", "H", "A", pw="orange", issha512=True))
 cracked_pw["orange"] = "orange"
 # look-alikes: leading space makes a distinct account
 rows.append(build(C1, "Z_RFC_PROD", "I", "C", pw=strong()))
-rows.append(build(C1, " Z_RFC_PROD", "I", "C", pw="shadow"))           # cracked look-alike!
+rows.append(build(C1, " Z_RFC_PROD", "I", "C", pw="shadow"))  # cracked look-alike!
 cracked_pw["shadow"] = "shadow"
 # control-character garbage name
 rows.append(build(C1, synth.GARBAGE, "H", "A", pw=strong()))
 
+
 # ---- bulk accounts ----
 def bulk(mandt, prefix, start, n, weak_ratio=0.16):
     out = []
-    cvs = (["I"] * 40 + ["H"] * 34 + ["G"] * 8 + ["F"] * 3 + ["B"] * 9 + ["A"] * 3 + ["X"] * 3)
+    cvs = ["I"] * 40 + ["H"] * 34 + ["G"] * 8 + ["F"] * 3 + ["B"] * 9 + ["A"] * 3 + ["X"] * 3
     for i in range(start, start + n):
         bn = f"{prefix}{i:04d}"
         cv = rng.choice(cvs)
@@ -156,6 +191,7 @@ def bulk(mandt, prefix, start, n, weak_ratio=0.16):
             kw["GLTGB"] = "01.01.2022"
         out.append(build(mandt, bn, cv, ust, pw=pw, **kw))
     return out
+
 
 rows += bulk(C1, "USER", 1, 315)
 rows += bulk(C2, "PRDUSR", 1, 200)
@@ -180,20 +216,26 @@ synth.write_suim(OUT / f"{SID}-SUIM-SE16.txt", SID, C1, "SE16", suim_se16, mode=
 synth.write_suim(OUT / f"{SID}-SUIM-SM49.txt", SID, C1, "SM49", suim_sm49, mode=1)
 synth.write_suim(OUT / f"{SID}-SUIM-SU01.txt", SID, C1, "SU01", suim_su01, mode=2)
 synth.write_suim_tcodes(
-    OUT / f"{SID}-SUIM-TCODES-Z_BASIS_ADM.txt", SID, C1, "Z_BASIS_ADM",
+    OUT / f"{SID}-SUIM-TCODES-Z_BASIS_ADM.txt",
+    SID,
+    C1,
+    "Z_BASIS_ADM",
     ["SM49", "SM69", "SE38", "SA38", "SE16", "SE16N", "SU01", "SU10", "PFCG", "SM59", "STMS", "RZ10", "SE80"],
 )
 
 # ---- RSPARAM (password policy) ----
-synth.write_params(OUT / f"{SID}-RSPARAM.txt", {
-    "login/password_downwards_compatibility": "0",
-    "login/password_expiration_time": "90",
-    "login/password_max_idle_initial": "14",
-    "login/password_max_idle_productive": "180",
-    "login/min_password_lng": "8",
-    "login/password_logon_usage": "1",
-    "login/disable_password_logon": "0",
-})
+synth.write_params(
+    OUT / f"{SID}-RSPARAM.txt",
+    {
+        "login/password_downwards_compatibility": "0",
+        "login/password_expiration_time": "90",
+        "login/password_max_idle_initial": "14",
+        "login/password_max_idle_productive": "180",
+        "login/min_password_lng": "8",
+        "login/password_logon_usage": "1",
+        "login/disable_password_logon": "0",
+    },
+)
 
 # ---- demo wordlist (exact crackable passwords, so cracking is instant on camera) ----
 wl = sorted(set(cracked_pw) | {"summer20"})  # summer20 cracks P.DURAND's BCODE -> partial
@@ -203,9 +245,17 @@ wl = sorted(set(cracked_pw) | {"summer20"})  # summer20 cracks P.DURAND's BCODE 
 cv_count = Counter(r["CODVN"].strip() for r in rows)
 checked = 0
 # verify a sample of the known-password accounts
-samples = {"Z_BASIS_ADM": "monkey", "J.MARTIN": "dragon", " Z_RFC_PROD": "shadow",
-           "SAPCPIC": "ADMIN", "SAP*": "PASS", "DDIC": "19920706", "TMSADM": "ADMIN",
-           "SMD_ADMIN": "init1234", "P.DURAND": "Summer2024!"}
+samples = {
+    "Z_BASIS_ADM": "monkey",
+    "J.MARTIN": "dragon",
+    " Z_RFC_PROD": "shadow",
+    "SAPCPIC": "ADMIN",
+    "SAP*": "PASS",
+    "DDIC": "19920706",
+    "TMSADM": "ADMIN",
+    "SMD_ADMIN": "init1234",
+    "P.DURAND": "Summer2024!",
+}
 by_name = {(r["MANDT"], r["BNAME"]): r for r in rows}
 ok = True
 for bn, pw in samples.items():
@@ -222,7 +272,7 @@ for bn, pw in samples.items():
 
 print(f"accounts: {len(rows)} (100={len(r100)} 200={len(r200)} 300={len(r300)})")
 print("CODVN:", dict(sorted(cv_count.items())))
-print(f"wordlist: {len(wl)} passwords -> {OUT/'demo.wordlist'}")
+print(f"wordlist: {len(wl)} passwords -> {OUT / 'demo.wordlist'}")
 print(f"QA: {checked} real hashes verified against sapcrypt, all OK")
 print("files:")
 for p in sorted(OUT.iterdir()):

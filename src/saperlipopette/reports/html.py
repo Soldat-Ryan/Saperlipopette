@@ -90,7 +90,9 @@ def _finding_grouped(f: object) -> str:
         for label in labels:
             m = re.match(r"^(\S+/\d{1,4})\s+(.*)$", label)
             sysid, login = (m.group(1), m.group(2)) if m else ("", label)
-            rows.append(f"<tr><td class='muted'>{_esc(sysid)}</td><td>{_finding_copy(login)}</td><td></td></tr>")
+            rows.append(
+                f"<tr><td class='muted'>{_esc(sysid)}</td><td>{_finding_copy(login)}</td><td></td></tr>"
+            )
         parts.append(
             f"<tr><td colspan='3' class='grp'>{_esc(note)} <span class='pill'>{len(labels)}</span></td></tr>"
             + "".join(rows)
@@ -364,11 +366,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     links += [("findings", "Findings"), ("accounts", "Accounts"), ("legend", "Legend")]
     nav = "<nav class='nav'>" + "".join(f"<a href='#{i}'>{_esc(t)}</a>" for i, t in links) + "</nav>"
 
-    big_note = (
-        " · large dataset — the Excel report may open faster"
-        if data.total_accounts > 10_000
-        else ""
-    )
+    big_note = " · large dataset — the Excel report may open faster" if data.total_accounts > 10_000 else ""
     status_colors = [STATUS_COLOR.get(k, "#6c6c6c") for k, _ in status_series]
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

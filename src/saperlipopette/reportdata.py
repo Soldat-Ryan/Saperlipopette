@@ -7,10 +7,10 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from saperlipopette.findings import Finding, compute_findings
-from saperlipopette.hashes import Status
+from saperlipopette.hashes import Kind, Status
 from saperlipopette.queries import SystemStats, compute_stats, mask_password
-from saperlipopette.hashes import Kind
 from saperlipopette.scoring import ScoredUser, compute_scores
+
 
 def _reference_label(ref) -> str:
     """Compact, upper-case reference-hash label, e.g. 'BCODE B', 'PASSCODE F', 'X-ISSHA-1024'."""

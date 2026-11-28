@@ -94,7 +94,11 @@ def compute_findings(
         "critical",
         "Compromised accounts holding critical transactions",
         crit,
-        "Impact / prioritisation indicator: these compromised accounts can run critical transactions (largest blast radius). The baseline fix - reset every password and enforce the policy - still applies to all accounts, not only these.",
+        (
+            "Impact / prioritisation indicator: these compromised accounts can run critical "
+            "transactions (largest blast radius). The baseline fix - reset every password and "
+            "enforce the policy - still applies to all accounts, not only these."
+        ),
     )
 
     # 2. Default/standard accounts active or cracked.
