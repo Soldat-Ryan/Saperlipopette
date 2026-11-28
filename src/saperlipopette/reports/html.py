@@ -330,9 +330,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         body = _finding_body(f, color)
         more = f"<p class='muted'>… showing {len(f.items)} of {f.count}</p>" if f.count > len(f.items) else ""
         note = f"<p class='muted'>{_esc(f.note)}</p>" if f.note else ""
-        owasp = (
-            f"<p class='muted'>OWASP SAP Pentest Playbook — {_esc(f.owasp)}</p>" if f.owasp else ""
-        )
+        owasp = f"<p class='muted'>OWASP SAP Pentest Playbook — {_esc(f.owasp)}</p>" if f.owasp else ""
         findings_html.append(
             f"<details open><summary><span class='sev' style='background:{color}'>{_esc(f.severity)}</span> "
             f"{_esc(f.title)} <span class='pill'>{f.count}</span></summary>{note}{owasp}{body}{more}</details>"
@@ -379,8 +377,8 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <main>
 <section id="overview"><div class="cards">{cards}</div>
 <h2>Overview</h2><div class="charts">
-<div style="flex:1 1 100%"><h3 class="muted">Accounts by system</h3>{_svg_bars(sys_series)}</div>
-<div><h3 class="muted">Accounts by status</h3>{_svg_pie(status_series, colors=status_colors)}</div>
+<div style="flex:1 1 480px"><h3 class="muted">Accounts by system</h3>{_svg_bars(sys_series)}</div>
+<div style="flex:0 1 auto"><h3 class="muted">Accounts by status</h3>{_svg_pie(status_series, colors=status_colors)}</div>
 </div></section>
 {combo_html}
 <section id="findings"><h2>Findings</h2>{"".join(findings_html) or "<p class='muted'>No finding.</p>"}</section>
