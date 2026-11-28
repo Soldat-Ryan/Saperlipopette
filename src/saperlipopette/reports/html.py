@@ -215,6 +215,7 @@ tr:nth-child(even) td{background:#f0f4f8}
 .sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .sev{display:inline-block;padding:1px 8px;border-radius:10px;color:#fff;font-size:11px;font-weight:700}
 .b{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:#eef2f7;padding:1px 5px;border-radius:4px;color:var(--navy)}
 .muted{color:var(--grey)}.scroll{overflow:auto;max-height:520px;border:1px solid #dbe4ee;border-radius:6px}
 details{background:#fff;border:1px solid #dbe4ee;border-radius:6px;margin:8px 0;padding:4px 10px}
 summary{cursor:pointer;font-weight:600;padding:6px 0}
@@ -296,7 +297,7 @@ DATA_HELP = """
 <p class="muted">Every input is an offline table/report export. Columns are matched by name, so export the
 <b>full column set</b> (do not deselect columns). Prefer <b>Unconverted</b>; <b>Text with tabs</b> also works.</p>
 <table class="wide"><thead><tr><th>Data</th><th>Transaction</th><th>How to export</th></tr></thead><tbody>
-<tr><td>Accounts (USR02)</td><td>SE16 / SE16N / SE17</td><td>Open USR02, download the list (Unconverted or Text with tabs). SE16N has no MANDT, so pass <code>--mandant</code>.</td></tr>
+<tr><td>Accounts (USR02)</td><td>SE16 / SE16N / SE17</td><td>Open USR02, download the list (Unconverted or Text with tabs). Exporting <b>all columns</b> also brings PWDSALTEDHASH and <code>SECURITY_POLICY</code>. SE16N has no MANDT, so pass <code>--mandant</code>.</td></tr>
 <tr><td>Password history (USH02)</td><td>SE16 / SE17</td><td>Same on USH02; import with <code>import ush02</code> (its hashes become history).</td></tr>
 <tr><td>Authorizations (SUIM)</td><td>SUIM</td><td>Users by authorization values / by transaction for the critical tcodes; export the user list.</td></tr>
 <tr><td>Password policy (RSPARAM)</td><td>SA38 &rarr; RSPARAM / RSPFPAR, or RZ11</td><td>Run the report (or read RZ11), export the parameter list; import with <code>import params</code>.</td></tr>
@@ -487,7 +488,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
                 flag = (
                     f"<span class='b' style='background:#d1495b;color:#fff'>weak</span> {_esc(note)}"
                     if note
-                    else "<span class='muted'>ok</span>"
+                    else "<span class='b' style='background:#3eb489;color:#fff'>ok</span>"
                 )
                 rows += f"<tr><td><code>{_esc(name)}</code></td><td>{_esc(pol[name])}</td><td>{flag}</td></tr>"
         param_blocks.append(
@@ -513,7 +514,8 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         )
         param_blocks.append(
             "<h3 class='muted'>Per-user security policies (USR02.SECURITY_POLICY)</h3>"
-            "<p class='muted'>These accounts carry an individual security policy (NetWeaver 7.31+) that "
+            "<p class='muted'>Read from the <code>SECURITY_POLICY</code> column of the USR02 export. "
+            "These accounts carry an individual security policy (NetWeaver 7.31+) that "
             "can override the instance parameters above — evaluate them against their own policy, "
             "not the global one.</p>"
             "<table class='mini'><thead><tr><th>Policy</th><th>Accounts</th></tr></thead>"
