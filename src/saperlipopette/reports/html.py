@@ -290,6 +290,21 @@ sl.forEach(s=>{s.style.cursor='pointer';s.addEventListener('mouseenter',()=>hi(s
 </script>
 """
 
+DATA_HELP = """
+<section id="collect"><h2>Collecting the data</h2>
+<p class="muted">Every input is an offline table/report export. Columns are matched by name, so export the
+<b>full column set</b> (do not deselect columns). Prefer <b>Unconverted</b>; <b>Text with tabs</b> also works.</p>
+<table class="wide"><thead><tr><th>Data</th><th>Transaction</th><th>How to export</th></tr></thead><tbody>
+<tr><td>Accounts (USR02)</td><td>SE16 / SE16N / SE17</td><td>Open USR02, download the list (Unconverted or Text with tabs). SE16N has no MANDT, so pass <code>--mandant</code>.</td></tr>
+<tr><td>Password history (USH02)</td><td>SE16 / SE17</td><td>Same on USH02; import with <code>import ush02</code> (its hashes become history).</td></tr>
+<tr><td>Authorizations (SUIM)</td><td>SUIM</td><td>Users by authorization values / by transaction for the critical tcodes; export the user list.</td></tr>
+<tr><td>Password policy (RSPARAM)</td><td>SA38 &rarr; RSPARAM / RSPFPAR, or RZ11</td><td>Run the report (or read RZ11), export the parameter list; import with <code>import params</code>.</td></tr>
+</tbody></table>
+<p class="muted">Then <code>saperlipopette import auto exports/*</code> auto-detects each file's type.</p>
+</section>
+"""
+
+
 LEGEND = """
 <section id="legend"><h2>Legend</h2>
 <p class="muted">How to read the account columns and hash variants.</p>
@@ -449,31 +464,55 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         f"<span class='dot' style='background:{STATUS_COLOR.get(s, '#829ab1')}'></span>{_esc(s)}</div>"
         for s in STATUSES
     )
-    policy_html = ""
-    if data.policies:
-        blocks = []
-        for psid, pol in sorted(data.policies.items()):
-            weak = dict(policy_weaknesses(pol))
-            rows = ""
-            for name in POLICY_PARAMS:
-                if name in pol:
-                    note = weak.get(name)
-                    flag = (
-                        f"<span class='b' style='background:#d1495b;color:#fff'>weak</span> {_esc(note)}"
-                        if note
-                        else "<span class='muted'>ok</span>"
-                    )
-                    rows += f"<tr><td><code>{_esc(name)}</code></td><td>{_esc(pol[name])}</td><td>{flag}</td></tr>"
-            blocks.append(
-                f"<h3 class='muted'>{_esc(psid)}</h3>"
-                "<table class='wide'><thead><tr><th>Parameter</th><th>Value</th><th>Assessment</th></tr>"
-                f"</thead><tbody>{rows}</tbody></table>"
-            )
-        policy_html = (
-            "<section id='policy'><h2>Password policy</h2>"
-            "<p class='muted'>Imported login/* profile parameters. Weak settings are flagged here and "
-            "listed under Findings.</p>" + "".join(blocks) + "</section>"
+    param_blocks = []
+    for psid, pol in sorted(data.policies.items()):
+        weak = dict(policy_weaknesses(pol))
+        rows = ""
+        for name in POLICY_PARAMS:
+            if name in pol:
+                note = weak.get(name)
+                flag = (
+                    f"<span class='b' style='background:#d1495b;color:#fff'>weak</span> {_esc(note)}"
+                    if note
+                    else "<span class='muted'>ok</span>"
+                )
+                rows += f"<tr><td><code>{_esc(name)}</code></td><td>{_esc(pol[name])}</td><td>{flag}</td></tr>"
+        param_blocks.append(
+            f"<h3 class='muted'>{_esc(psid)} — instance parameters</h3>"
+            "<table class='wide'><thead><tr><th>Parameter</th><th>Value</th><th>Assessment</th></tr>"
+            f"</thead><tbody>{rows}</tbody></table>"
         )
+    if not param_blocks:
+        param_blocks.append(
+            "<p class='muted'>No password-policy parameters imported. Run report <b>RSPARAM</b> "
+            "(or <b>RSPFPAR</b>) in SA38 — or read the values in RZ11 — export the list, then "
+            "import it with <code>saperlipopette import params &lt;file&gt; --sid SID</code>.</p>"
+        )
+    secpol: dict[str, int] = {}
+    for sc in data.scored:
+        sp = (sc.user.fields.get("SECURITY_POLICY") or "").strip()
+        if sp:
+            secpol[sp] = secpol.get(sp, 0) + 1
+    if secpol:
+        sp_rows = "".join(
+            f"<tr><td><code>{_esc(n)}</code></td><td>{c}</td></tr>"
+            for n, c in sorted(secpol.items(), key=lambda kv: -kv[1])
+        )
+        param_blocks.append(
+            "<h3 class='muted'>Per-user security policies (USR02.SECURITY_POLICY)</h3>"
+            "<p class='muted'>These accounts carry an individual security policy (NetWeaver 7.31+) that "
+            "can override the instance parameters above — evaluate them against their own policy, "
+            "not the global one.</p>"
+            "<table class='mini'><thead><tr><th>Policy</th><th>Accounts</th></tr></thead>"
+            f"<tbody>{sp_rows}</tbody></table>"
+        )
+    policy_html = (
+        "<section id='policy'><h2>Password policy</h2>"
+        "<p class='muted'>Password policy is set per <b>instance (SID)</b> via login/* profile "
+        "parameters, not per client. Weak settings are flagged and also listed under Findings.</p>"
+        + "".join(param_blocks)
+        + "</section>"
+    )
 
     detail_sections = "".join(
         f"<details><summary>{_esc(sid)} / client {_esc(mandt)} — {len(data.rows_for(sid, mandt))} accounts</summary>"
@@ -489,9 +528,8 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     links = [("overview", "Overview")]
     if combo_html:
         links.append(("hashes", "Hashes"))
-    if policy_html:
-        links.append(("policy", "Policy"))
-    links += [("findings", "Findings"), ("accounts", "Accounts"), ("legend", "Legend")]
+    links.append(("policy", "Policy"))
+    links += [("findings", "Findings"), ("accounts", "Accounts"), ("collect", "Data"), ("legend", "Legend")]
     nav = "<nav class='nav'>" + "".join(f"<a href='#{i}'>{_esc(t)}</a>" for i, t in links) + "</nav>"
 
     big_note = " · large dataset — the Excel report may open faster" if data.total_accounts > 10_000 else ""
@@ -511,6 +549,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 {policy_html}
 <section id="findings"><h2>Findings</h2>{findings_section}</section>
 <section id="accounts"><h2>Accounts</h2><p class="muted">Click a login to copy it, or ⧉ to copy the CLI command that shows that account.</p>{detail_sections}</section>
+{DATA_HELP}
 {LEGEND}
 </main>
 <div id="toast" class="toast"></div>

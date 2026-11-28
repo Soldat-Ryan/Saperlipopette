@@ -146,7 +146,7 @@ cracked_pw["monkey"] = "monkey"
 rows.append(build(C1, "JMARTIN", "G", "A", pw="dragon"))  # cracked (PASSCODE)
 cracked_pw["dragon"] = "dragon"
 rows.append(build(C1, "PDURAND", "I", "A", pw="Summer2024!"))  # partial (BCODE only)
-rows.append(build(C1, "CPETIT", "H", "A", pw=strong()))  # strong -> to_crack
+rows.append(build(C1, "CPETIT", "H", "A", pw=strong(), SECURITY_POLICY="ZPWD_STRICT"))  # strong -> to_crack
 
 # state / tamper showcases
 rows.append(build(C1, "SSO_ONLY", "X", "A"))  # password logon disabled
@@ -155,8 +155,8 @@ rows.append(build(C1, "EXPIRED_USR", "H", "A", pw=strong(), GLTGB="01.01.2021"))
 rows.append(build(C1, "FUTURE_USR", "H", "A", pw=strong(), GLTGV="01.01.2099"))
 rows.append(build(C1, "REF_TEMPLATE", "H", "L", pw=strong()))  # reference user
 # iSSHA-512 / PWDSALTEDHASH mode 35000 (a handful; NROUSSEL is crackable to show -m 35000)
-rows.append(build(C1, "BATCH_SVC", "H", "S", pw=strong(), issha512=True))
-rows.append(build(C1, "SVC_ARCHIVE", "H", "S", pw=strong(), issha512=True))
+rows.append(build(C1, "BATCH_SVC", "H", "S", pw=strong(), issha512=True, SECURITY_POLICY="ZPWD_STRICT"))
+rows.append(build(C1, "SVC_ARCHIVE", "H", "S", pw=strong(), issha512=True, SECURITY_POLICY="SAP_DEFAULT"))
 rows.append(build(C1, "KFONTAINE", "H", "A", pw=strong(), issha512=True))
 rows.append(build(C1, "NROUSSEL", "H", "A", pw="orange", issha512=True))
 cracked_pw["orange"] = "orange"
