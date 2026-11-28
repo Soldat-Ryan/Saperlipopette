@@ -305,12 +305,17 @@ const dir=th.dataset.dir==='asc'?'desc':'asc';
 if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return dir==='asc'?x-y:y-x;}
 return dir==='asc'?x.localeCompare(y):y.localeCompare(x);}).forEach(r=>tb.appendChild(r));}));
 (function(){const marks=[...document.querySelectorAll('.slice,.seg')];const legs=[...document.querySelectorAll('.slegrow')];
-const out=document.getElementById('chartreadout');const DEF='Hover a status, slice or bar for details.';if(out)out.textContent=DEF;
+const out=document.getElementById('chartreadout');const DEF='Hover a status in the legend to highlight it; hover a slice or bar for its figures.';if(out)out.textContent=DEF;
 const read=(el)=>{if(!out||!el)return;const st=el.getAttribute('data-status'),c=+el.getAttribute('data-count')||0,t=+el.getAttribute('data-total')||0,sc=el.getAttribute('data-scope')||'';const p=t?Math.round(c*100/t):0;out.textContent=sc+' \u2014 '+st+': '+c+' ('+p+'%)';};
-const hi=(el,st)=>{marks.forEach(m=>m.style.opacity=(m.getAttribute('data-status')===st?'1':'.18'));legs.forEach(l=>{const on=l.getAttribute('data-status')===st;l.style.opacity=on?'1':'.4';l.style.fontWeight=on?'700':'';});read(el);};
-const rs=()=>{marks.forEach(m=>m.style.opacity='1');legs.forEach(l=>{l.style.opacity='1';l.style.fontWeight='';});if(out)out.textContent=DEF;};
-legs.forEach(l=>{l.addEventListener('mouseenter',()=>hi(l,l.getAttribute('data-status')));l.addEventListener('mouseleave',rs);});
-marks.forEach(m=>{m.style.cursor='pointer';m.addEventListener('mouseenter',()=>hi(m,m.getAttribute('data-status')));m.addEventListener('mouseleave',rs);});})();
+const resetOut=()=>{if(out)out.textContent=DEF;};
+// legend hover: highlight that status across both charts
+const hiStatus=(st)=>{marks.forEach(m=>m.style.opacity=(m.getAttribute('data-status')===st?'1':'.18'));legs.forEach(l=>{const on=l.getAttribute('data-status')===st;l.style.opacity=on?'1':'.4';l.style.fontWeight=on?'700':'';});};
+const clearStatus=()=>{marks.forEach(m=>m.style.opacity='1');legs.forEach(l=>{l.style.opacity='1';l.style.fontWeight='';});};
+legs.forEach(l=>{l.addEventListener('mouseenter',()=>{hiStatus(l.getAttribute('data-status'));read(l);});l.addEventListener('mouseleave',()=>{clearStatus();resetOut();});});
+// element hover: outline just that element + show its own figures (no mass highlight)
+marks.forEach(m=>{m.style.cursor='pointer';
+m.addEventListener('mouseenter',()=>{m.style.stroke='#243b53';m.style.strokeWidth='2';read(m);});
+m.addEventListener('mouseleave',()=>{m.style.stroke='';m.style.strokeWidth='';resetOut();});});})();
 </script>
 """
 
