@@ -153,7 +153,7 @@ def _svg_stacked_bars(stats: list, width: int = 860) -> str:
             w = c * scale
             color = STATUS_COLOR.get(status, "#6c6c6c")
             parts.append(
-                f"<rect class='seg' data-status='{_attr(status)}' x='{x:.1f}' y='{y + 6}' "
+                f"<rect class='seg' data-status='{_attr(status)}' data-count='{c}' data-total='{st.accounts}' data-scope='{_attr(st.sid)}/{_attr(st.mandt)}' x='{x:.1f}' y='{y + 6}' "
                 f"width='{w:.1f}' height='{row_h - 14}' fill='{color}'>"
                 f"<title>{_esc(st.sid)}/{_esc(st.mandt)} — {_esc(status)}: {c}</title></rect>"
             )
@@ -170,7 +170,7 @@ def _status_legend(status_series: list[tuple[str, int]]) -> str:
     """Shared, interactive legend: hovering a status highlights its pie slice and all bar segments."""
     total = sum(v for _, v in status_series) or 1
     rows = "".join(
-        f"<div class='slegrow' data-status='{_attr(k)}'>"
+        f"<div class='slegrow' data-status='{_attr(k)}' data-count='{v}' data-total='{total}' data-scope='Overall'>"
         f"<span class='sw' style='background:{STATUS_COLOR.get(k, '#6c6c6c')}'></span>"
         f"{_esc(k)} — <b>{v}</b> ({v * 100 // total}%)</div>"
         for k, v in status_series
@@ -195,12 +195,12 @@ def _svg_pie(series: list[tuple[str, int]], size: int = 240, colors: list[str] |
         color = colors[i] if colors else PALETTE[i % len(PALETTE)]
         if frac >= 0.999:
             slices.append(
-                f"<circle class='slice' data-status='{_attr(label)}' cx='{cx}' cy='{cy}' r='{r}' fill='{color}'>"
+                f"<circle class='slice' data-status='{_attr(label)}' data-count='{v}' data-total='{total}' data-scope='Overall' cx='{cx}' cy='{cy}' r='{r}' fill='{color}'>"
                 f"<title>{_esc(label)}: {v}</title></circle>"
             )
         else:
             slices.append(
-                f"<path class='slice' data-status='{_attr(label)}' d='M{cx},{cy} L{x1:.2f},{y1:.2f} "
+                f"<path class='slice' data-status='{_attr(label)}' data-count='{v}' data-total='{total}' data-scope='Overall' d='M{cx},{cy} L{x1:.2f},{y1:.2f} "
                 f"A{r},{r} 0 {large},1 {x2:.2f},{y2:.2f} Z' fill='{color}'>"
                 f"<title>{_esc(label)}: {v}</title></path>"
             )
@@ -305,10 +305,12 @@ const dir=th.dataset.dir==='asc'?'desc':'asc';
 if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return dir==='asc'?x-y:y-x;}
 return dir==='asc'?x.localeCompare(y):y.localeCompare(x);}).forEach(r=>tb.appendChild(r));}));
 (function(){const marks=[...document.querySelectorAll('.slice,.seg')];const legs=[...document.querySelectorAll('.slegrow')];
-const hi=(st)=>{marks.forEach(m=>m.style.opacity=(m.getAttribute('data-status')===st?'1':'.18'));legs.forEach(l=>{const on=l.getAttribute('data-status')===st;l.style.opacity=on?'1':'.4';l.style.fontWeight=on?'700':'';});};
-const rs=()=>{marks.forEach(m=>m.style.opacity='1');legs.forEach(l=>{l.style.opacity='1';l.style.fontWeight='';});};
-legs.forEach(l=>{l.addEventListener('mouseenter',()=>hi(l.getAttribute('data-status')));l.addEventListener('mouseleave',rs);});
-marks.forEach(m=>{m.style.cursor='pointer';m.addEventListener('mouseenter',()=>hi(m.getAttribute('data-status')));m.addEventListener('mouseleave',rs);});})();
+const out=document.getElementById('chartreadout');const DEF='Hover a status, slice or bar for details.';if(out)out.textContent=DEF;
+const read=(el)=>{if(!out||!el)return;const st=el.getAttribute('data-status'),c=+el.getAttribute('data-count')||0,t=+el.getAttribute('data-total')||0,sc=el.getAttribute('data-scope')||'';const p=t?Math.round(c*100/t):0;out.textContent=sc+' \u2014 '+st+': '+c+' ('+p+'%)';};
+const hi=(el,st)=>{marks.forEach(m=>m.style.opacity=(m.getAttribute('data-status')===st?'1':'.18'));legs.forEach(l=>{const on=l.getAttribute('data-status')===st;l.style.opacity=on?'1':'.4';l.style.fontWeight=on?'700':'';});read(el);};
+const rs=()=>{marks.forEach(m=>m.style.opacity='1');legs.forEach(l=>{l.style.opacity='1';l.style.fontWeight='';});if(out)out.textContent=DEF;};
+legs.forEach(l=>{l.addEventListener('mouseenter',()=>hi(l,l.getAttribute('data-status')));l.addEventListener('mouseleave',rs);});
+marks.forEach(m=>{m.style.cursor='pointer';m.addEventListener('mouseenter',()=>hi(m,m.getAttribute('data-status')));m.addEventListener('mouseleave',rs);});})();
 </script>
 """
 
@@ -606,7 +608,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <h2>Overview</h2><div class="charts">
 <div style="flex:1 1 560px"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}</div>
 <div style="flex:0 0 auto"><h3 class="muted">Accounts by status (overall)</h3>{_svg_pie(status_series, colors=status_colors)}</div>
-</div>{status_legend}</section>
+</div><div id="chartreadout" class="muted" style="min-height:18px;font-size:13px;margin:8px 0 2px"></div>{status_legend}</section>
 {combo_html}
 {policy_html}
 <section id="findings"><h2>Findings</h2>{findings_section}</section>
