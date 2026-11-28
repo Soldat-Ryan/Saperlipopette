@@ -26,6 +26,8 @@ class Finding:
     count: int
     items: list[str] = field(default_factory=list)  # short "SID/MANDT BNAME ..." lines
     note: str = ""
+    owasp: str = ""  # related OWASP SAP Pentest Playbook page (title)
+    owasp_url: str = ""
 
 
 def _label(su: ScoredUser) -> str:
@@ -44,6 +46,23 @@ def _downwards_compat(conn: sqlite3.Connection, sid: str | None, scored: list[Sc
         return policy_for(conn, the_sid).get("login/password_downwards_compatibility")
     except Exception:
         return None
+
+
+_OWASP_BASE = (
+    "https://github.com/SecuritySilverbacks/sap-pentest-playbook/blob/main/content/"
+    "SAP_ABAP_Platform/known_attack_vectors/"
+)
+_OWASP_REFS = {
+    "default_password_in_use": ("Default SAP Users and Passwords", "default_credentials.md"),
+    "default_accounts": ("Default SAP Users and Passwords", "default_credentials.md"),
+    "weak_codvn": ("Elevating privileges via cracking password hashes", "password_hashes.md"),
+    "legacy_only_hash": ("Elevating privileges via cracking password hashes", "password_hashes.md"),
+    "reused_passwords": ("Elevating privileges via cracking password hashes", "password_hashes.md"),
+    "compromised_critical": (
+        "Critical Authorizations & Privilege Hunting",
+        "critical_authorizations_and_sod.md",
+    ),
+}
 
 
 def compute_findings(
@@ -224,5 +243,9 @@ def compute_findings(
     )
 
     order = {"critical": 0, "high": 1, "medium": 2, "info": 3}
+    for f in findings:
+        ref = _OWASP_REFS.get(f.key)
+        if ref:
+            f.owasp, f.owasp_url = ref[0], _OWASP_BASE + ref[1]
     findings.sort(key=lambda f: (order.get(f.severity, 9), -f.count))
     return findings

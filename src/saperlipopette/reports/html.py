@@ -330,9 +330,12 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         body = _finding_body(f, color)
         more = f"<p class='muted'>… showing {len(f.items)} of {f.count}</p>" if f.count > len(f.items) else ""
         note = f"<p class='muted'>{_esc(f.note)}</p>" if f.note else ""
+        owasp = (
+            f"<p class='muted'>OWASP SAP Pentest Playbook — {_esc(f.owasp)}</p>" if f.owasp else ""
+        )
         findings_html.append(
             f"<details open><summary><span class='sev' style='background:{color}'>{_esc(f.severity)}</span> "
-            f"{_esc(f.title)} <span class='pill'>{f.count}</span></summary>{note}{body}{more}</details>"
+            f"{_esc(f.title)} <span class='pill'>{f.count}</span></summary>{note}{owasp}{body}{more}</details>"
         )
 
     combo_totals: dict[str, int] = {}

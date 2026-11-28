@@ -191,7 +191,7 @@ saperlipopette report html  --sid DEV        # standalone offline page
 - **`report excel`** keeps the styled `{SID}-{MANDT}` detail sheet and adds `Summary` (multi-system,
   native bar/pie charts), `CODVN` (with the hash-combination table), `Critical rights` (compromised ×
   critical-tcode matrix) and `Findings`. **`report html`** is a single self-contained offline page (inline CSS, SVG charts, a nav
-  menu, click-to-copy logins/commands; no CDN, minimal JS used only for copy).
+  menu, click-to-copy logins/commands; no CDN, minimal JS used only for copy). Use `report html --split` for very large landscapes (one page per SID/client; past ~10k accounts the Excel report is a better fit), and `report html --since YYYY-MM-DD` to flag accounts cracked since that date as **NEW**. Each finding references the relevant page of the OWASP SAP Pentest Playbook (as text in the offline HTML report, and as a clickable link in the Excel `Findings` sheet).
 
 ## Workspaces and snapshots
 

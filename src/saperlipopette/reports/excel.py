@@ -254,8 +254,8 @@ def _critical_sheet(wb: Workbook, data: ReportData) -> None:
 
 def _findings_sheet(wb: Workbook, data: ReportData) -> None:
     ws = wb.create_sheet("Findings")
-    ws.append(["Severity", "Finding", "Count", "Details"])
-    _style_header(ws, 1, 4)
+    ws.append(["Severity", "Finding", "Count", "OWASP", "Details"])
+    _style_header(ws, 1, 5)
     sev_fill = {
         "critical": PatternFill("solid", fgColor="C1292E"),
         "high": PatternFill("solid", fgColor="E0A458"),
@@ -265,7 +265,11 @@ def _findings_sheet(wb: Workbook, data: ReportData) -> None:
     for f in data.findings:
         shown = f.items[:50]
         extra = f" | (+{f.count - 50} more - see HTML report)" if f.count > 50 else ""
-        ws.append([f.severity, f.title, f.count, _clean(" | ".join(shown)) + extra])
+        ws.append([f.severity, f.title, f.count, f.owasp, _clean(" | ".join(shown)) + extra])
+        if f.owasp_url:
+            link = ws.cell(row=ws.max_row, column=4)
+            link.hyperlink = f.owasp_url
+            link.font = Font(color="0563C1", underline="single")
         cell = ws.cell(row=ws.max_row, column=1)
         if f.severity in sev_fill:
             cell.fill = sev_fill[f.severity]
