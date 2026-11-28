@@ -31,6 +31,7 @@ _BADGE = {
     "yes": "#d1495b", "RFC only": "#e0a458", "no": "#cbd5e0",
 }  # fmt: skip
 _LIGHT_BG = {"#cbd5e0", "#b0b8c4"}  # these need dark text
+_HASH_PILL = {"BCODE": "#d1495b", "PASSCODE": "#e0a458", "PWDSALTEDHASH": "#3eb489"}
 _BADGE_COLS = ("Type", "Status", "Exploitable", "Lock", "Validity")
 
 
@@ -56,11 +57,15 @@ _ITEM_RE = re.compile(r"^([A-Za-z0-9_]{1,12}/\d{1,4})\s+(\S+)(.*)$", re.S)
 
 
 def _combo_chips(label: str) -> str:
-    """Render a hash-combo label as neutral pills instead of a '+'-joined string."""
+    """Colour-coded pills (by hash strength) instead of a '+'-joined string."""
     if label == "no hash":
-        return "<span class='pill'>no hash</span>"
+        return "<span class='b' style='background:#829ab1;color:#fff'>no hash</span>"
     base = label[:-5] if label.endswith(" only") else label
-    return " ".join(f"<span class='pill'>{_esc(k)}</span>" for k in base.split("+"))
+    out = []
+    for k in base.split("+"):
+        c = _HASH_PILL.get(k, "#486581")
+        out.append(f"<span class='b' style='background:{c};color:#fff'>{_esc(k)}</span>")
+    return " ".join(out)
 
 
 def _finding_copy(login: str) -> str:
@@ -79,30 +84,35 @@ def _finding_row(item: str) -> str:
 
 
 def _finding_grouped(f: object) -> str:
-    """Group the policy finding by problem type: a summary list, then colour-banded groups."""
-    groups: dict[str, list[str]] = {}
+    """Group the policy finding by generalised problem type; show each account's own age in a column."""
+    age_re = re.compile(r"(\d+)d ago")
+    groups: dict[str, list[tuple[str, str]]] = {}
     for it in f.items:
         label, _, note = it.partition(": ")
-        groups.setdefault(note or "-", []).append(label)
+        m = age_re.search(note)
+        detail = f"{m.group(1)}d ago" if m else ""
+        key = age_re.sub("Nd ago", note)  # generalise the per-account age so like problems group together
+        groups.setdefault(key or "-", []).append((label, detail))
     ordered = sorted(groups.items(), key=lambda kv: -len(kv[1]))
-    summary = "".join(
-        f"<li>{_esc(note)} <span class='pill'>{len(labels)}</span></li>" for note, labels in ordered
-    )
+    summary = "".join(f"<li>{_esc(k)} <span class='pill'>{len(v)}</span></li>" for k, v in ordered)
     parts = []
-    for gi, (note, labels) in enumerate(ordered):
+    for gi, (key, entries) in enumerate(ordered):
         color = PALETTE[gi % len(PALETTE)]
         rows = []
-        for label in labels:
+        for label, detail in entries:
             m = re.match(r"^(\S+/\d{1,4})\s+(.*)$", label)
             sysid, login = (m.group(1), m.group(2)) if m else ("", label)
-            rows.append(f"<tr><td class='muted'>{_esc(sysid)}</td><td>{_finding_copy(login)}</td></tr>")
+            rows.append(
+                f"<tr><td class='muted'>{_esc(sysid)}</td><td>{_finding_copy(login)}</td>"
+                f"<td class='muted'>{_esc(detail)}</td></tr>"
+            )
         parts.append(
-            f"<tr><td colspan='2' class='grp' style='background:{color};color:#fff'>{_esc(note)} "
-            f"<span class='pill'>{len(labels)}</span></td></tr>" + "".join(rows)
+            f"<tr><td colspan='3' class='grp' style='background:{color};color:#fff'>{_esc(key)} "
+            f"<span class='pill'>{len(entries)}</span></td></tr>" + "".join(rows)
         )
     return (
         "<p class='muted'>Problem types:</p><ul class='problems'>" + summary + "</ul>"
-        "<table class='fnd'><thead><tr><th>System</th><th>Account</th></tr></thead>"
+        "<table class='fnd'><thead><tr><th>System</th><th>Account</th><th>Age</th></tr></thead>"
         f"<tbody>{''.join(parts)}</tbody></table>"
     )
 
@@ -218,7 +228,9 @@ button.cmd{font-size:12px;opacity:.55;margin-left:4px}
 .toast.show{opacity:1}
 nav.nav a.active{background:#eef2f7}
 .fbar{margin:8px 0}.filter{padding:5px 8px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;width:240px}
-.sfilter{padding:5px 10px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;background:#fff;color:#1b2733;cursor:pointer;margin-left:8px}
+.selwrap{position:relative;display:inline-block;margin-left:8px}
+.selwrap::after{content:'▾';position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:#627d98;font-size:11px}
+.sfilter{appearance:none;-webkit-appearance:none;padding:5px 26px 5px 10px;border:1px solid #cbd5e0;border-radius:6px;font:inherit;background:#fff;color:#1b2733;cursor:pointer}
 .sfilter:hover{border-color:#9fb3c8}.sfilter:focus,.filter:focus{outline:none;border-color:#4098d7}
 .problems{margin:4px 0 10px}.problems li{margin:2px 0;font-size:13px}
 table.sortable th{cursor:pointer}table.sortable th[data-dir=asc]::after{content:' ▲';font-size:9px}table.sortable th[data-dir=desc]::after{content:' ▼';font-size:9px}
@@ -265,8 +277,8 @@ if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return dir==='asc'?x-y:y-x;}
 return dir==='asc'?x.localeCompare(y):y.localeCompare(x);}).forEach(r=>tb.appendChild(r));}));
 document.querySelectorAll('.pie').forEach(p=>{const sl=[...p.querySelectorAll('[data-slice]')];
 const lg=[...p.querySelectorAll('[data-leg]')];
-const hi=(i)=>{sl.forEach(s=>s.style.opacity=(s.dataset.slice===i?'1':'.25'));lg.forEach(l=>l.style.background=(l.dataset.leg===i?'#eef2f7':''));};
-const rs=()=>{sl.forEach(s=>s.style.opacity='1');lg.forEach(l=>l.style.background='');};
+const hi=(i)=>{sl.forEach(s=>s.style.opacity=(s.dataset.slice===i?'1':'.2'));lg.forEach(l=>{const on=l.dataset.leg===i;l.style.opacity=on?'1':'.4';l.style.fontWeight=on?'700':'';});};
+const rs=()=>{sl.forEach(s=>s.style.opacity='1');lg.forEach(l=>{l.style.opacity='1';l.style.fontWeight='';});};
 lg.forEach(l=>{l.addEventListener('mouseenter',()=>hi(l.dataset.leg));l.addEventListener('mouseleave',rs);});
 sl.forEach(s=>{s.style.cursor='pointer';s.addEventListener('mouseenter',()=>hi(s.dataset.slice));s.addEventListener('mouseleave',rs);});});
 </script>
@@ -409,6 +421,9 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         "<section id='hashes'><h2>Password hashes held</h2>"
         "<p class='muted'>Accounts grouped by the exact set of current password hashes they hold "
         "(history excluded). A legacy-only account is a prime cracking target.</p>"
+        "<p class='muted'><b>No hash</b> means USR02 holds no BCODE/PASSCODE/PWDSALTEDHASH for the "
+        "account: usually SSO / SNC / certificate-only logon, a password never set or cleared, or a "
+        "purely technical account. It cannot be cracked — but confirm it cannot still log on another way.</p>"
         f"<table class='mini'><thead><tr><th>Hashes held</th><th>Accounts</th></tr></thead>"
         f"<tbody>{combo_rows}</tbody></table></section>"
         if combo_rows
@@ -419,7 +434,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     detail_sections = "".join(
         f"<details><summary>{_esc(sid)} / client {_esc(mandt)} — {len(data.rows_for(sid, mandt))} accounts</summary>"
         "<div class='fbar'><input class='filter' placeholder='Filter by login...'> "
-        f"<select class='sfilter'><option value=''>All statuses</option>{status_opts}</select> "
+        f"<span class='selwrap'><select class='sfilter'><option value=''>All statuses</option>{status_opts}</select></span> "
         "<span class='fcount muted'></span></div>"
         f"{_detail_table(data, sid, mandt, data.since)}</details>"
         for sid, mandt in data.systems

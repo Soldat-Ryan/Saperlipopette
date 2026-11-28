@@ -143,10 +143,10 @@ for bn, dpw in [
 # a cracked dialog admin used across SUIM lists
 rows.append(build(C1, "Z_BASIS_ADM", "I", "A", pw="monkey"))  # cracked
 cracked_pw["monkey"] = "monkey"
-rows.append(build(C1, "J.MARTIN", "G", "A", pw="dragon"))  # cracked (PASSCODE)
+rows.append(build(C1, "JMARTIN", "G", "A", pw="dragon"))  # cracked (PASSCODE)
 cracked_pw["dragon"] = "dragon"
-rows.append(build(C1, "P.DURAND", "I", "A", pw="Summer2024!"))  # partial (BCODE only)
-rows.append(build(C1, "C.PETIT", "H", "A", pw=strong()))  # strong -> to_crack
+rows.append(build(C1, "PDURAND", "I", "A", pw="Summer2024!"))  # partial (BCODE only)
+rows.append(build(C1, "CPETIT", "H", "A", pw=strong()))  # strong -> to_crack
 
 # state / tamper showcases
 rows.append(build(C1, "SSO_ONLY", "X", "A"))  # password logon disabled
@@ -154,11 +154,11 @@ rows.append(build(C1, "LOCKED_ADM", "I", "A", pw=strong(), UFLAG="192"))
 rows.append(build(C1, "EXPIRED_USR", "H", "A", pw=strong(), GLTGB="01.01.2021"))
 rows.append(build(C1, "FUTURE_USR", "H", "A", pw=strong(), GLTGV="01.01.2099"))
 rows.append(build(C1, "REF_TEMPLATE", "H", "L", pw=strong()))  # reference user
-# iSSHA-512 / PWDSALTEDHASH mode 35000 (a handful; N.ROUSSEL is crackable to show -m 35000)
+# iSSHA-512 / PWDSALTEDHASH mode 35000 (a handful; NROUSSEL is crackable to show -m 35000)
 rows.append(build(C1, "BATCH_SVC", "H", "S", pw=strong(), issha512=True))
 rows.append(build(C1, "SVC_ARCHIVE", "H", "S", pw=strong(), issha512=True))
-rows.append(build(C1, "K.FONTAINE", "H", "A", pw=strong(), issha512=True))
-rows.append(build(C1, "N.ROUSSEL", "H", "A", pw="orange", issha512=True))
+rows.append(build(C1, "KFONTAINE", "H", "A", pw=strong(), issha512=True))
+rows.append(build(C1, "NROUSSEL", "H", "A", pw="orange", issha512=True))
 cracked_pw["orange"] = "orange"
 # look-alikes: leading space makes a distinct account
 rows.append(build(C1, "Z_RFC_PROD", "I", "C", pw=strong()))
@@ -209,7 +209,7 @@ OUT.mkdir(exist_ok=True)
 (OUT / f"{SID}-300-SE16N-USR02.txt").write_bytes(synth.write_se16n(r300).encode("utf-8"))
 
 # ---- SUIM (rights) : point at real, often compromised, accounts in client 100 ----
-suim_se16 = ["Z_BASIS_ADM", "J.MARTIN", "P.DURAND", "DDIC", "USER0007", "USER0042", "C.PETIT"]
+suim_se16 = ["Z_BASIS_ADM", "JMARTIN", "PDURAND", "DDIC", "USER0007", "USER0042", "CPETIT"]
 suim_sm49 = ["Z_BASIS_ADM", "SAP*", "DDIC", "SMD_ADMIN"]
 suim_su01 = ["Z_BASIS_ADM", "SAP*", "USER0042"]
 synth.write_suim(OUT / f"{SID}-SUIM-SE16.txt", SID, C1, "SE16", suim_se16, mode=4)
@@ -238,7 +238,7 @@ synth.write_params(
 )
 
 # ---- demo wordlist (exact crackable passwords, so cracking is instant on camera) ----
-wl = sorted(set(cracked_pw) | {"summer20"})  # summer20 cracks P.DURAND's BCODE -> partial
+wl = sorted(set(cracked_pw) | {"summer20"})  # summer20 cracks PDURAND's BCODE -> partial
 (OUT / "demo.wordlist").write_text("\n".join(wl) + "\n", encoding="utf-8")
 
 # ---- QA: every produced hash must verify, and default accounts must be detected ----
@@ -247,14 +247,14 @@ checked = 0
 # verify a sample of the known-password accounts
 samples = {
     "Z_BASIS_ADM": "monkey",
-    "J.MARTIN": "dragon",
+    "JMARTIN": "dragon",
     " Z_RFC_PROD": "shadow",
     "SAPCPIC": "ADMIN",
     "SAP*": "PASS",
     "DDIC": "19920706",
     "TMSADM": "ADMIN",
     "SMD_ADMIN": "init1234",
-    "P.DURAND": "Summer2024!",
+    "PDURAND": "Summer2024!",
 }
 by_name = {(r["MANDT"], r["BNAME"]): r for r in rows}
 ok = True

@@ -10,10 +10,10 @@ Transaction Code         SE16
 |  User name|Long name|Group|Locked|User Type      |Ref. User|
 --------------------------------------------------------------
 |  Z_BASIS_ADM|full Z_BASIS_ADM|SUPER|      |A Dialog       |         |
-|  J.MARTIN |full J.MARTIN|SUPER|      |A Dialog       |         |
-|  P.DURAND |full P.DURAND|SUPER|      |A Dialog       |         |
+|  JMARTIN  |full JMARTIN|SUPER|      |A Dialog       |         |
+|  PDURAND  |full PDURAND|SUPER|      |A Dialog       |         |
 |  DDIC     |full DDIC|SUPER|      |A Dialog       |         |
 |  USER0007 |full USER0007|SUPER|      |A Dialog       |         |
 |  USER0042 |full USER0042|SUPER|      |A Dialog       |         |
-|  C.PETIT  |full C.PETIT|SUPER|      |A Dialog       |         |
+|  CPETIT   |full CPETIT|SUPER|      |A Dialog       |         |
 --------------------------------------------------------------
