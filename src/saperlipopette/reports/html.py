@@ -220,6 +220,7 @@ details{background:#fff;border:1px solid #dbe4ee;border-radius:6px;margin:8px 0;
 summary{cursor:pointer;font-weight:600;padding:6px 0}
 .pill{display:inline-block;background:#d6e2f0;border:1px solid #b9cbe0;border-radius:4px;padding:1px 7px;margin:1px 2px;font-size:12px;color:var(--navy)}
 table.fnd th{position:static;background:#5b7083}td.grp{background:#eef2f7;font-weight:600;color:var(--navy)}
+tr.tot td{border-top:2px solid #9fb3c8;background:#eef2f7}
 .mini{max-width:440px}.wide{max-width:760px}
 button.copy,button.cmd{font:inherit;border:none;background:none;cursor:pointer;color:var(--navy);padding:0}
 button.copy{font-weight:600;text-decoration:underline dotted}
@@ -442,22 +443,34 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     for st in data.stats:
         for k, v in st.by_hash_combo.items():
             combo_totals[k] = combo_totals.get(k, 0) + v
-    combo_rows = "".join(
-        f"<tr><td>{_combo_chips(k)}</td><td>{v}</td></tr>"
-        for k, v in sorted(combo_totals.items(), key=lambda kv: -kv[1])
-    )
-    combo_html = (
-        "<section id='hashes'><h2>Password hashes held</h2>"
-        "<p class='muted'>Accounts grouped by the exact set of current password hashes they hold "
-        "(history excluded). A legacy-only account is a prime cracking target.</p>"
-        "<p class='muted'><b>No hash</b> means USR02 holds no BCODE/PASSCODE/PWDSALTEDHASH for the "
-        "account: usually SSO / SNC / certificate-only logon, a password never set or cleared, or a "
-        "purely technical account. It cannot be cracked — but confirm it cannot still log on another way.</p>"
-        f"<table class='mini'><thead><tr><th>Hashes held</th><th>Accounts</th></tr></thead>"
-        f"<tbody>{combo_rows}</tbody></table></section>"
-        if combo_rows
-        else ""
-    )
+    if combo_totals:
+        cols = list(data.stats)
+        head = (
+            "<th>Hashes held</th>"
+            + "".join(f"<th>{_esc(st.sid)}/{_esc(st.mandt)}</th>" for st in cols)
+            + "<th>Total</th>"
+        )
+        body = ""
+        for k, total in sorted(combo_totals.items(), key=lambda kv: -kv[1]):
+            cells = "".join(f"<td>{st.by_hash_combo.get(k, 0) or ''}</td>" for st in cols)
+            body += f"<tr><td>{_combo_chips(k)}</td>{cells}<td><b>{total}</b></td></tr>"
+        grand = sum(st.accounts for st in cols)
+        foot = (
+            "<tr class='tot'><td><b>All accounts</b></td>"
+            + "".join(f"<td><b>{st.accounts}</b></td>" for st in cols)
+            + f"<td><b>{grand}</b></td></tr>"
+        )
+        combo_html = (
+            "<section id='hashes'><h2>Password hashes held</h2>"
+            "<p class='muted'>Accounts grouped by the exact set of current password hashes they hold "
+            "(history excluded), per system and overall. A legacy-only account is a prime cracking target.</p>"
+            "<p class='muted'><b>No hash</b> means USR02 holds no BCODE/PASSCODE/PWDSALTEDHASH for the "
+            "account: usually SSO / SNC / certificate-only logon, a password never set or cleared, or a "
+            "purely technical account. It cannot be cracked — but confirm it cannot still log on another way.</p>"
+            f"<table class='wide'><thead><tr>{head}</tr></thead><tbody>{body}{foot}</tbody></table></section>"
+        )
+    else:
+        combo_html = ""
 
     status_opts = "".join(
         f"<div class='ddopt' data-value='{_attr(s)}'>"
