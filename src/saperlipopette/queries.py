@@ -31,6 +31,24 @@ def load_cracks(conn: sqlite3.Connection) -> dict[tuple[str, str], str]:
     return {(r["hash_kind"], r["hash_value"]): r["password"] for r in conn.execute("SELECT * FROM cracks")}
 
 
+def load_crack_times(conn: sqlite3.Connection) -> dict[tuple[str, str], str]:
+    """When each crack was imported, keyed like load_cracks. Lets a report flag newly-cracked accounts."""
+    return {
+        (r["hash_kind"], r["hash_value"]): r["imported_at"]
+        for r in conn.execute("SELECT hash_kind, hash_value, imported_at FROM cracks")
+    }
+
+
+def _cracked_at(hs: list[HashRow], status: AccountStatus, times: dict[tuple[str, str], str]) -> str | None:
+    """imported_at of the crack behind this account's password (None for default-pw / uncracked)."""
+    if status.status != Status.CRACKED or status.via is None:
+        return None
+    fam = crack_family(status.via)
+    ref = next((h for h in hs if h.kind == status.via and h.role == Role.REFERENCE and h.value), None)
+    ref = ref or next((h for h in hs if h.kind == status.via and h.value), None)
+    return times.get((fam, ref.value)) if ref else None
+
+
 def default_password_cracks(bname: str, hashes: list[HashRow]) -> dict[tuple[str, str], str]:
     """Offline-known passwords for a standard account still on a SAP default, keyed like load_cracks.
 
@@ -107,6 +125,7 @@ class UserView:
     lookalike_of: list[str] = field(default_factory=list)
     anomalies: list[str] = field(default_factory=list)  # field-level (see anomalies.py)
     policy_notes: list[str] = field(default_factory=list)  # possibly-unusable-under-policy (R22)
+    cracked_at: str | None = None  # imported_at of the crack behind the current password (if any)
 
     @property
     def suspicious_name(self) -> bool:
@@ -190,6 +209,7 @@ def load_users(
             )
         ]
     cracks = load_cracks(conn)
+    crack_times = load_crack_times(conn)
     policy_cache: dict[tuple[str, str], dict[str, str]] = {}
 
     def lookup(kind: Kind, value: str) -> str | None:
@@ -218,6 +238,7 @@ def load_users(
             f = {k: row[k.lower()] for k in USER_FIELDS}
             hs = hashes.get(row["bname"], [])
             cracks.update(default_password_cracks(row["bname"], hs))  # default pw == known pw
+            st = account_status(f.get("CODVN") or "", hs, lookup)
             out.append(
                 UserView(
                     import_id=imp["id"],
@@ -227,13 +248,14 @@ def load_users(
                     bname=row["bname"],
                     fields=f,
                     hashes=hs,
-                    status=account_status(f.get("CODVN") or "", hs, lookup),
+                    status=st,
                     state=account.account_state(f, today),
                     reasons=account.reasons(f, today),
                     name_flags=name_flags(row["bname"]),
                     lookalike_of=twins.get(row["bname"], []),
                     anomalies=json.loads(row["anomalies"]) if row["anomalies"] else [],
                     policy_notes=_policy_notes(f, hs, policy_cache[key], today),
+                    cracked_at=_cracked_at(hs, st, crack_times),
                 )
             )
     return out

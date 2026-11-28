@@ -270,21 +270,25 @@ Higher = attack first; it is the sort order of the table.</li>
 """
 
 
-def _detail_table(data: ReportData, sid: str, mandt: str) -> str:
+def _detail_table(data: ReportData, sid: str, mandt: str, since: str | None = None) -> str:
     rows = data.rows_for(sid, mandt)
     bn_col = DETAIL_COLUMNS.index("BNAME")
+    crk_col = DETAIL_COLUMNS.index("Cracked")
+    since10 = (since or "")[:10]
     badge_cols = {DETAIL_COLUMNS.index(n) for n in _BADGE_COLS}
     head = "".join(f"<th>{_esc(c)}</th>" for c in DETAIL_COLUMNS)
     body = []
     for row in rows:
+        is_new = bool(since10) and bool(row[crk_col]) and row[crk_col] >= since10
         cells = []
         for i, v in enumerate(row):
             if i == bn_col:
                 cmd = f"saperlipopette users --sid {sid} -m {mandt} -u '{v}'"
+                nb = " <span class='b' style='background:#d1495b;color:#fff'>NEW</span>" if is_new else ""
                 cells.append(
                     f"<td><button class='copy' data-copy=\"{_attr(v)}\" title='Copy login'>{_esc(v)}</button>"
                     f"<button class='cmd' data-copy=\"{_attr(cmd)}\" "
-                    f"title='Copy CLI command to show this account'>⧉</button></td>"
+                    f"title='Copy CLI command to show this account'>⧉</button>{nb}</td>"
                 )
             elif i in badge_cols and (bd := _badge(v)):
                 cells.append(f"<td>{bd}</td>")
@@ -302,15 +306,20 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     status_series = [(k, v) for k, v in status_totals.items() if v]
     sys_series = [(f"{st.sid}/{st.mandt}", st.accounts) for st in data.stats]
 
+    card_data = [
+        ("Accounts", data.total_accounts),
+        ("Cracked", data.total_cracked),
+        ("Exploitable", data.total_exploitable),
+        ("Compromised + critical", sum(1 for s in data.scored if s.exploitable and s.critical)),
+        ("Findings", len(data.findings)),
+    ]
+    if data.since:
+        s10 = data.since[:10]
+        new_count = sum(1 for s in data.scored if s.user.cracked_at and s.user.cracked_at[:10] >= s10)
+        card_data.append((f"New cracks since {s10}", new_count))
     cards = "".join(
         f"<div class='card'><div class='n'>{n}</div><div class='l'>{_esc(label)}</div></div>"
-        for label, n in [
-            ("Accounts", data.total_accounts),
-            ("Cracked", data.total_cracked),
-            ("Exploitable", data.total_exploitable),
-            ("Compromised + critical", sum(1 for s in data.scored if s.exploitable and s.critical)),
-            ("Findings", len(data.findings)),
-        ]
+        for label, n in card_data
     )
 
     findings_html = []
@@ -345,7 +354,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     detail_sections = "".join(
         f"<details><summary>{_esc(sid)} / client {_esc(mandt)} — {len(data.rows_for(sid, mandt))} accounts</summary>"
         "<div class='fbar'><input class='filter' placeholder='Filter by login...'> <span class='fcount muted'></span></div>"
-        f"{_detail_table(data, sid, mandt)}</details>"
+        f"{_detail_table(data, sid, mandt, data.since)}</details>"
         for sid, mandt in data.systems
     )
 

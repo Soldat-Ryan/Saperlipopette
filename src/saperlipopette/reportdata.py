@@ -35,6 +35,7 @@ DETAIL_COLUMNS = [
     "Validity",
     "Last logon",
     "Reason",
+    "Cracked",
 ]
 
 
@@ -46,6 +47,7 @@ class ReportData:
     findings: list[Finding]
     hide_pwd: bool = False
     systems: list[tuple[str, str]] = field(default_factory=list)  # (sid, mandt) in order
+    since: str | None = None
 
     def rows_for(self, sid: str, mandt: str) -> list[list[str]]:
         out = []
@@ -62,6 +64,7 @@ class ReportData:
                 u.fields.get("CODVN") or "", _reference_label(ref) if ref else "",
                 ", ".join(sorted(s.critical)), "locked" if u.state.locked else "unlocked",
                 u.state.validity, u.fields.get("TRDAT") or "", "; ".join(u.reasons),
+                (u.cracked_at or "")[:10],
             ])  # fmt: skip
         return out
 
@@ -85,6 +88,7 @@ def assemble(
     today: date | None = None,
     hide_pwd: bool = False,
     max_items: int = 100_000,
+    since: str | None = None,
 ) -> ReportData:
     from saperlipopette.db import now_iso
 
@@ -92,4 +96,4 @@ def assemble(
     scored = compute_scores(conn, sid, mandt, today)
     findings = compute_findings(conn, sid, mandt, today, max_items=max_items)
     systems = [(s.sid, s.mandt) for s in stats]
-    return ReportData(now_iso(), stats, scored, findings, hide_pwd, systems)
+    return ReportData(now_iso(), stats, scored, findings, hide_pwd, systems, since)
