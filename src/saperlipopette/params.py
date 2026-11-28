@@ -112,3 +112,35 @@ def policy_for(conn: sqlite3.Connection, sid: str, label: str = "") -> dict[str,
         r["name"]: r["value"]
         for r in conn.execute("SELECT name, value FROM params WHERE system_id = ?", (system_id,))
     }
+
+
+def _pint(value: object) -> int | None:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def policy_weaknesses(policy: dict[str, str]) -> list[tuple[str, str]]:
+    """Hardening gaps in a policy dict: list of (parameter, reason). Single source for report + findings."""
+    if not policy:
+        return []
+    out: list[tuple[str, str]] = []
+    dc = _pint(policy.get("login/password_downwards_compatibility"))
+    if dc is not None and dc != 0:
+        out.append(
+            ("login/password_downwards_compatibility", "legacy BCODE/PASSCODE still accepted at logon")
+        )
+    ml = _pint(policy.get("login/min_password_lng"))
+    if ml is not None and ml < 8:
+        out.append(("login/min_password_lng", "minimum password length below 8"))
+    exp = _pint(policy.get("login/password_expiration_time"))
+    if exp is not None and exp == 0:
+        out.append(("login/password_expiration_time", "passwords never expire"))
+    star = _pint(policy.get("login/no_automatic_user_sapstar"))
+    if star is not None and star == 0:
+        out.append(("login/no_automatic_user_sapstar", "SAP* emergency-user fallback not disabled"))
+    fl = _pint(policy.get("login/fails_to_user_lock"))
+    if fl is not None and fl == 0:
+        out.append(("login/fails_to_user_lock", "no automatic lock after repeated failed logons"))
+    return out

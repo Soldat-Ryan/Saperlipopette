@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from saperlipopette.defaults import STANDARD_ACCOUNTS, defaults_for, matched_default
 from saperlipopette.hashes import Kind, Status
 from saperlipopette.names import lookalike_groups
+from saperlipopette.params import policy_for, policy_weaknesses
 from saperlipopette.sapcrypt import is_salted_hash
 from saperlipopette.scoring import ScoredUser, compute_scores
 from saperlipopette.textio import has_control_chars, printable
@@ -243,6 +244,22 @@ def compute_findings(
     )
 
     order = {"critical": 0, "high": 1, "medium": 2, "info": 3}
+    # Password-policy hardening gaps (one item per weak parameter, per system).
+    seen_sys: dict[tuple[str, str], None] = {}
+    for sc in scored:
+        seen_sys.setdefault((sc.user.sid, sc.user.label or ""), None)
+    weak_policy = []
+    for psid, plabel in seen_sys:
+        for name, note in policy_weaknesses(policy_for(conn, psid, plabel)):
+            weak_policy.append(f"{psid}: {name} - {note}")
+    add(
+        "weak_password_policy",
+        "high",
+        "Weak password-policy parameters",
+        weak_policy,
+        "Hardening gaps in the imported login/* profile parameters (see the Password policy section).",
+    )
+
     for f in findings:
         ref = _OWASP_REFS.get(f.key)
         if ref:

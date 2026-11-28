@@ -8,6 +8,7 @@ from datetime import date
 
 from saperlipopette.findings import Finding, compute_findings
 from saperlipopette.hashes import Kind, Status
+from saperlipopette.params import policy_for
 from saperlipopette.queries import SystemStats, compute_stats, mask_password
 from saperlipopette.scoring import ScoredUser, compute_scores
 
@@ -48,6 +49,7 @@ class ReportData:
     hide_pwd: bool = False
     systems: list[tuple[str, str]] = field(default_factory=list)  # (sid, mandt) in order
     since: str | None = None
+    policies: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def rows_for(self, sid: str, mandt: str) -> list[list[str]]:
         out = []
@@ -96,4 +98,9 @@ def assemble(
     scored = compute_scores(conn, sid, mandt, today)
     findings = compute_findings(conn, sid, mandt, today, max_items=max_items)
     systems = [(s.sid, s.mandt) for s in stats]
-    return ReportData(now_iso(), stats, scored, findings, hide_pwd, systems, since)
+    policies: dict[str, dict[str, str]] = {}
+    for st in stats:
+        pol = policy_for(conn, st.sid, st.label or "")
+        if pol:
+            policies[st.sid] = pol
+    return ReportData(now_iso(), stats, scored, findings, hide_pwd, systems, since, policies)

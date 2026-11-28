@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 from saperlipopette.hashes import STATUSES
+from saperlipopette.params import POLICY_PARAMS, policy_weaknesses
 from saperlipopette.reportdata import DETAIL_COLUMNS, ReportData
 from saperlipopette.textio import printable
 
@@ -293,19 +294,27 @@ LEGEND = """
 <section id="legend"><h2>Legend</h2>
 <p class="muted">How to read the account columns and hash variants.</p>
 <h3 class="muted">CODVN — SAP password code version (which hash the kernel checks at logon)</h3>
-<table class="wide"><thead><tr><th>CODVN</th><th>Reference hash</th><th>Algorithm</th><th>hashcat</th></tr></thead><tbody>
-<tr><td>A–E</td><td>BCODE</td><td>Legacy MD5 ("code B" is the usual one; A/C/D/E are rare)</td><td>7700</td></tr>
-<tr><td>F</td><td>PASSCODE</td><td>SHA-1, salt = username</td><td>7800</td></tr>
-<tr><td>G</td><td>PASSCODE (BCODE also kept)</td><td>SHA-1, salt = username</td><td>7800</td></tr>
-<tr><td>H</td><td>PWDSALTEDHASH</td><td>iSSHA-1 <code>{x-issha,1024}</code></td><td>10300</td></tr>
-<tr><td>I</td><td>PWDSALTEDHASH (PASSCODE + BCODE also kept)</td><td>iSSHA-1 / iSSHA-512</td><td>10300 / 35000</td></tr>
-<tr><td>X</td><td>—</td><td>Password logon disabled</td><td>—</td></tr>
+<table class="wide"><thead><tr><th>CODVN</th><th>Reference hash</th><th>Algorithm</th><th>hashcat</th><th>john</th></tr></thead><tbody>
+<tr><td>A–E</td><td>BCODE</td><td>Legacy MD5 ("code B" is the usual one; A/C/D/E are rare)</td><td>7700</td><td>sapb</td></tr>
+<tr><td>F</td><td>PASSCODE</td><td>SHA-1, salt = username</td><td>7800</td><td>sapg</td></tr>
+<tr><td>G</td><td>PASSCODE (BCODE also kept)</td><td>SHA-1, salt = username</td><td>7800</td><td>sapg</td></tr>
+<tr><td>H</td><td>PWDSALTEDHASH</td><td>iSSHA-1 <code>{x-issha,1024}</code></td><td>10300</td><td>saph</td></tr>
+<tr><td>I</td><td>PWDSALTEDHASH (PASSCODE + BCODE also kept)</td><td>iSSHA-1 / iSSHA-512</td><td>10300 / 35000</td><td>saph</td></tr>
+<tr><td>X</td><td>—</td><td>Password logon disabled</td><td>—</td><td>—</td></tr>
 </tbody></table>
 <p class="muted"><b>Partial hashes:</b> modes <b>7701</b> / <b>7801</b> are the same BCODE / PASSCODE algorithms but for truncated "half hashes" read via RFC_READ_TABLE. This tool exports the full hash from USR02, so 7700 / 7800 apply; 7701 / 7801 are only needed when you only have the partial hash. There is no SAP mode 7001 or 8001.</p>
 <p class="muted">The <b>Reference hash</b> column shows <code>&lt;type&gt; &lt;variant&gt;</code>. The variant is the SAP
 code version: for BCODE the CODVN letter (A–E), for PASSCODE F/G, and for PWDSALTEDHASH the salted scheme
 (<code>{x-issha,1024}</code> → <code>x-issha-1024</code>, <code>{x-isSHA512,15000}</code> → <code>x-issha512-15000</code>).
 A lower CODVN = weaker, faster-to-crack hash.</p>
+<h3 class="muted">Account type (USTYP)</h3>
+<table class="wide"><thead><tr><th>Code</th><th>Type</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>A</td><td>Dialog</td><td>Interactive user (SAP GUI logon)</td></tr>
+<tr><td>B</td><td>System</td><td>Background / system processing, RFC, batch — no dialog logon</td></tr>
+<tr><td>C</td><td>Communication</td><td>RFC / system-to-system communication — no dialog logon</td></tr>
+<tr><td>S</td><td>Service</td><td>Shared, dialog-capable service account; exempt from some policy checks</td></tr>
+<tr><td>L</td><td>Reference</td><td>Reference user granting extra authorizations — cannot log on</td></tr>
+</tbody></table>
 <h3 class="muted">Other columns</h3>
 <ul>
 <li><b>Score</b> — triage priority: exploitability × account-type weight × severity of the account's critical TCODES.
@@ -440,6 +449,32 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         f"<span class='dot' style='background:{STATUS_COLOR.get(s, '#829ab1')}'></span>{_esc(s)}</div>"
         for s in STATUSES
     )
+    policy_html = ""
+    if data.policies:
+        blocks = []
+        for psid, pol in sorted(data.policies.items()):
+            weak = dict(policy_weaknesses(pol))
+            rows = ""
+            for name in POLICY_PARAMS:
+                if name in pol:
+                    note = weak.get(name)
+                    flag = (
+                        f"<span class='b' style='background:#d1495b;color:#fff'>weak</span> {_esc(note)}"
+                        if note
+                        else "<span class='muted'>ok</span>"
+                    )
+                    rows += f"<tr><td><code>{_esc(name)}</code></td><td>{_esc(pol[name])}</td><td>{flag}</td></tr>"
+            blocks.append(
+                f"<h3 class='muted'>{_esc(psid)}</h3>"
+                "<table class='wide'><thead><tr><th>Parameter</th><th>Value</th><th>Assessment</th></tr>"
+                f"</thead><tbody>{rows}</tbody></table>"
+            )
+        policy_html = (
+            "<section id='policy'><h2>Password policy</h2>"
+            "<p class='muted'>Imported login/* profile parameters. Weak settings are flagged here and "
+            "listed under Findings.</p>" + "".join(blocks) + "</section>"
+        )
+
     detail_sections = "".join(
         f"<details><summary>{_esc(sid)} / client {_esc(mandt)} — {len(data.rows_for(sid, mandt))} accounts</summary>"
         "<div class='fbar'><input class='filter' placeholder='Filter by login...'> "
@@ -454,6 +489,8 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     links = [("overview", "Overview")]
     if combo_html:
         links.append(("hashes", "Hashes"))
+    if policy_html:
+        links.append(("policy", "Policy"))
     links += [("findings", "Findings"), ("accounts", "Accounts"), ("legend", "Legend")]
     nav = "<nav class='nav'>" + "".join(f"<a href='#{i}'>{_esc(t)}</a>" for i, t in links) + "</nav>"
 
@@ -471,6 +508,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <div style="flex:0 0 auto"><h3 class="muted">Accounts by status</h3>{_svg_pie(status_series, colors=status_colors)}</div>
 </div></section>
 {combo_html}
+{policy_html}
 <section id="findings"><h2>Findings</h2>{findings_section}</section>
 <section id="accounts"><h2>Accounts</h2><p class="muted">Click a login to copy it, or ⧉ to copy the CLI command that shows that account.</p>{detail_sections}</section>
 {LEGEND}

@@ -227,13 +227,15 @@ synth.write_suim_tcodes(
 synth.write_params(
     OUT / f"{SID}-RSPARAM.txt",
     {
-        "login/password_downwards_compatibility": "0",
+        "login/password_downwards_compatibility": "1",
         "login/password_expiration_time": "90",
         "login/password_max_idle_initial": "14",
         "login/password_max_idle_productive": "180",
-        "login/min_password_lng": "8",
+        "login/min_password_lng": "6",
         "login/password_logon_usage": "1",
         "login/disable_password_logon": "0",
+        "login/no_automatic_user_sapstar": "0",
+        "login/fails_to_user_lock": "0",
     },
 )
 
