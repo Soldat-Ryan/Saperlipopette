@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 from saperlipopette.defaults import STANDARD_ACCOUNTS, defaults_for, matched_default
 from saperlipopette.hashes import Kind, Status
+from saperlipopette.i18n import FINDINGS_FR, norm_lang
 from saperlipopette.names import lookalike_groups
 from saperlipopette.params import policy_for, policy_weaknesses
 from saperlipopette.sapcrypt import is_salted_hash
@@ -73,6 +74,7 @@ def compute_findings(
     today: date | None = None,
     inactive_days: int = DEFAULT_INACTIVE_DAYS,
     max_items: int = 50,
+    lang: str = "en",
 ) -> list[Finding]:
     today = today or date.today()
     scored = compute_scores(conn, sid, mandt, today)
@@ -264,5 +266,34 @@ def compute_findings(
         ref = _OWASP_REFS.get(f.key)
         if ref:
             f.owasp, f.owasp_url = ref[0], _OWASP_BASE + ref[1]
+    if norm_lang(lang) == "fr":
+        for f in findings:
+            tr = FINDINGS_FR.get(f.key)
+            if tr:
+                title, note = tr
+                if title is not None:
+                    f.title = title
+                if note is not None:
+                    f.note = note
+            if f.key == "inactive":
+                f.title = f"Comptes utilisables inactifs depuis plus de {inactive_days} jours"
+            elif f.key == "legacy_only_hash":
+                if dc == "0":
+                    f.note = (
+                        "login/password_downwards_compatibility=0 : ces hashs "
+                        "legacy ne sont PAS utilis\u00e9s pour la connexion "
+                        "(hash moderne / SSO uniquement)."
+                    )
+                elif dc is None:
+                    f.note = (
+                        "L\u2019utilisabilit\u00e9 d\u00e9pend de "
+                        "login/password_downwards_compatibility "
+                        "(param\u00e8tre non import\u00e9)."
+                    )
+                else:
+                    f.note = (
+                        f"login/password_downwards_compatibility={dc} : ces hashs legacy sont toujours "
+                        "accept\u00e9s pour la connexion."
+                    )
     findings.sort(key=lambda f: (order.get(f.severity, 9), -f.count))
     return findings

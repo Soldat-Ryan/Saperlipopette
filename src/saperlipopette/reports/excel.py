@@ -15,6 +15,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
+from saperlipopette import i18n
 from saperlipopette.reportdata import ReportData
 
 INK = "243B53"
@@ -98,49 +99,56 @@ def _paint(cell, color: str, font: Font) -> None:
 
 
 def _annex_sheet(wb: Workbook, data: ReportData, sid: str, mandt: str, used: set[str]) -> None:
+    lang = i18n.norm_lang(data.lang)
     ws = wb.create_sheet(_safe_title(f"{sid}-{mandt}", used))
     st = next((s for s in data.stats if s.sid == sid and s.mandt == mandt), None)
-    when = f"  ·  imported {st.imported_at}" if st and getattr(st, "imported_at", None) else ""
+    has_imp = st and getattr(st, "imported_at", None)
+    when = f"  ·  {i18n.xl(lang, 'imported')} {st.imported_at}" if has_imp else ""
     since10 = (data.since or "")[:10]
-    extra = f"  ·  new since {since10}" if since10 else ""
-    ws["A1"] = f"{sid} / client {mandt}{when}{extra}"
+    extra = f"  ·  {i18n.xl(lang, 'new_since')} {since10}" if since10 else ""
+    ws["A1"] = f"{sid} / {i18n.xl(lang, 'client')} {mandt}{when}{extra}"
     ws["A1"].font = TITLE_FONT
     cols = _COLS + (["New"] if since10 else [])
     ncols = len(cols)
     header_row = 3
     for c, name in enumerate(cols, start=1):
-        ws.cell(row=header_row, column=c, value=name)
+        ws.cell(row=header_row, column=c, value=i18n.col_label(lang, name))
     _style_header(ws, header_row, ncols)
 
     r = header_row + 1
     for src in data.rows_for(sid, mandt):
-        vals = [src[i] for i in _SRC]
-        vals[4] = _simple_status(src[4])  # Status -> cracked / not cracked / disabled
+        eng = [src[i] for i in _SRC]
+        eng[4] = _simple_status(src[4])  # cracked / not cracked / disabled (english, for colour lookup)
         is_new = bool(since10) and bool(src[15]) and src[15] >= since10
+        disp = list(eng)
+        disp[4] = i18n.value_label(lang, eng[4])
+        disp[7] = i18n.value_label(lang, eng[7])
+        disp[8] = i18n.value_label(lang, eng[8])
         if since10:
-            vals = vals + ["NEW" if is_new else ""]
-        for c, v in enumerate(vals, start=1):
+            eng.append("NEW" if is_new else "")
+            disp.append(i18n.t(lang, "accounts.new") if is_new else "")
+        for c, v in enumerate(disp, start=1):
             cell = ws.cell(row=r, column=c, value=_clean(v))
             cell.font = BASE
             cell.alignment = LEFT if c in _LEFT_COLS else CENTER
-        if vals[3] in TYPE_FILL:
-            _paint(ws.cell(row=r, column=4), TYPE_FILL[vals[3]], WHITE)
-        if vals[4] in STATUS_FILL:
-            _paint(ws.cell(row=r, column=5), STATUS_FILL[vals[4]], WHITE)
-        if vals[7] in LOCK_FILL:
-            _paint(ws.cell(row=r, column=8), LOCK_FILL[vals[7]], WHITE)
-        if vals[8] in VALID_FILL:
-            vfont = DARK if vals[8] == "not yet valid" else WHITE
-            _paint(ws.cell(row=r, column=9), VALID_FILL[vals[8]], vfont)
+        if eng[3] in TYPE_FILL:
+            _paint(ws.cell(row=r, column=4), TYPE_FILL[eng[3]], WHITE)
+        if eng[4] in STATUS_FILL:
+            _paint(ws.cell(row=r, column=5), STATUS_FILL[eng[4]], WHITE)
+        if eng[7] in LOCK_FILL:
+            _paint(ws.cell(row=r, column=8), LOCK_FILL[eng[7]], WHITE)
+        if eng[8] in VALID_FILL:
+            vfont = DARK if eng[8] == "not yet valid" else WHITE
+            _paint(ws.cell(row=r, column=9), VALID_FILL[eng[8]], vfont)
         if since10 and is_new:
             _paint(ws.cell(row=r, column=ncols), "6C5CE7", WHITE)
         r += 1
 
     ws.freeze_panes = f"A{header_row + 1}"
     ws.auto_filter.ref = f"A{header_row}:{get_column_letter(ncols)}{header_row}"
-    widths = {1: 6, 2: 7, 3: 22, 4: 14, 5: 13, 6: 7, 7: 20, 8: 11, 9: 14, 10: 12, 11: 44}
+    widths = {1: 6, 2: 7, 3: 22, 4: 14, 5: 13, 6: 7, 7: 20, 8: 12, 9: 16, 10: 12, 11: 44}
     if since10:
-        widths[ncols] = 8
+        widths[ncols] = 9
     _autofit(ws, widths)
     _vcenter(ws)
 

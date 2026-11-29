@@ -4,11 +4,13 @@ used only for click-to-copy (the report renders and reads fine without it)."""
 from __future__ import annotations
 
 import html
+import json
 import math
 import re
 from collections import Counter
 from pathlib import Path
 
+from saperlipopette import i18n
 from saperlipopette.hashes import STATUSES
 from saperlipopette.params import POLICY_PARAMS, policy_weaknesses
 from saperlipopette.reportdata import DETAIL_COLUMNS, ReportData
@@ -35,6 +37,11 @@ _BADGE = {
 _LIGHT_BG = {"#cbd5e0", "#b0b8c4"}  # these need dark text
 _HASH_PILL = {"BCODE": "#d1495b", "PASSCODE": "#e0a458", "PWDSALTEDHASH": "#3eb489"}
 _BADGE_COLS = ("Type", "Status", "Exploitable", "Lock", "Validity")
+_LANG = "en"
+
+
+def _t(key, **kw):
+    return i18n.t(_LANG, key, **kw)
 
 
 def _esc(value: object) -> str:
@@ -52,7 +59,7 @@ def _badge(value: object) -> str:
     if not color:
         return ""
     txt = "#1b2733" if color in _LIGHT_BG else "#fff"
-    return f"<span class='b' style='background:{color};color:{txt}'>{_esc(value)}</span>"
+    return f"<span class='b' style='background:{color};color:{txt}'>{_esc(i18n.value_label(_LANG, value))}</span>"
 
 
 _ITEM_RE = re.compile(r"^([A-Za-z0-9_]{1,12}/\d{1,4})\s+(\S+)(.*)$", re.S)
@@ -113,8 +120,9 @@ def _finding_grouped(f: object) -> str:
             f"<span class='pill'>{len(entries)}</span></td></tr>" + "".join(rows)
         )
     return (
-        "<p class='muted'>Problem types:</p><ul class='problems'>" + summary + "</ul>"
-        "<table class='fnd'><thead><tr><th>System</th><th>Account</th><th>Age</th></tr></thead>"
+        f"<p class='muted'>{_t('findings.problem_types')}</p><ul class='problems'>" + summary + "</ul>"
+        f"<table class='fnd'><thead><tr><th>{_t('findings.col_system')}</th>"
+        f"<th>{_t('findings.col_account')}</th><th>{_t('findings.col_age')}</th></tr></thead>"
         f"<tbody>{''.join(parts)}</tbody></table>"
     )
 
@@ -124,7 +132,8 @@ def _finding_body(f: object, color: str) -> str:
         return _finding_grouped(f)
     rows = "".join(_finding_row(it) for it in f.items)
     return (
-        "<table class='fnd'><thead><tr><th>System</th><th>Account</th><th>Detail</th></tr></thead>"
+        f"<table class='fnd'><thead><tr><th>{_t('findings.col_system')}</th>"
+        f"<th>{_t('findings.col_account')}</th><th>{_t('findings.col_detail')}</th></tr></thead>"
         f"<tbody>{rows}</tbody></table>"
     )
 
@@ -139,7 +148,8 @@ def _svg_stacked_bars(stats: list, width: int = 1120) -> str:
         for st in stats:
             for k, v in st.by_status.items():
                 combined[k] = combined.get(k, 0) + v
-        entries.append(("All systems", combined, sum(st.accounts for st in stats)))
+        entries.append((_t("ov.all_systems"), combined, sum(st.accounts for st in stats)))
+    total_added = len(stats) > 1
     maxv = max(t for _, _, t in entries) or 1
     row_h, pad_l, pad_r, pad_t = 46, 220, 70, 14
     height = pad_t * 2 + row_h * len(entries)
@@ -148,7 +158,7 @@ def _svg_stacked_bars(stats: list, width: int = 1120) -> str:
     for i, (label, by_status, total) in enumerate(entries):
         y = pad_t + i * row_h
         mid = y + row_h / 2 + 4
-        is_total = label == "All systems"
+        is_total = total_added and i == len(entries) - 1
         weight = "700" if is_total else "400"
         if is_total:
             parts.append(
@@ -168,7 +178,7 @@ def _svg_stacked_bars(stats: list, width: int = 1120) -> str:
             parts.append(
                 f"<rect class='seg' data-status='{_attr(status)}' data-count='{c}' data-total='{total}' "
                 f"data-scope='{_attr(label)}' x='{x:.1f}' y='{y + 6}' width='{w:.1f}' height='{row_h - 14}' "
-                f"fill='{color}'><title>{_esc(label)} — {_esc(status)}: {c}</title></rect>"
+                f"fill='{color}'><title>{_esc(label)} — {_esc(i18n.value_label(_LANG, status))}: {c}</title></rect>"
             )
             x += w
         parts.append(
@@ -185,10 +195,11 @@ def _svg_stacked_bars(stats: list, width: int = 1120) -> str:
 def _status_legend(status_series: list[tuple[str, int]]) -> str:
     """Shared, interactive legend: hovering a status highlights its pie slice and all bar segments."""
     total = sum(v for _, v in status_series) or 1
+    scope = _attr(_t("ov.scope_overall"))
     rows = "".join(
-        f"<div class='slegrow' data-status='{_attr(k)}' data-count='{v}' data-total='{total}' data-scope='Overall'>"
+        f"<div class='slegrow' data-status='{_attr(k)}' data-count='{v}' data-total='{total}' data-scope='{scope}'>"
         f"<span class='sw' style='background:{STATUS_COLOR.get(k, '#6c6c6c')}'></span>"
-        f"{_esc(k)} — <b>{v}</b> ({round(v * 100 / total)}%)</div>"
+        f"{_esc(i18n.value_label(_LANG, k))} — <b>{v}</b> ({round(v * 100 / total)}%)</div>"
         for k, v in status_series
     )
     return f"<div class='statuslegend'>{rows}</div>"
@@ -333,7 +344,7 @@ const rs=()=>{sl.forEach(s=>s.style.opacity='1');lg.forEach(l=>{l.style.opacity=
 lg.forEach(l=>{l.addEventListener('mouseenter',()=>hi(l.dataset.leg));l.addEventListener('mouseleave',rs);});
 sl.forEach(s=>{s.style.cursor='pointer';s.addEventListener('mouseenter',()=>hi(s.dataset.slice));s.addEventListener('mouseleave',rs);});});
 (function(){const segs=[...document.querySelectorAll('.seg')];const blegs=[...document.querySelectorAll('.slegrow')];const out=document.getElementById('barreadout');
-const read=(el)=>{if(!out||!el)return;const st=el.getAttribute('data-status'),c=+el.getAttribute('data-count')||0,t=+el.getAttribute('data-total')||0,sc=el.getAttribute('data-scope')||'';const p=t?Math.round(c*100/t):0;out.textContent=sc+' \u2014 '+st+': '+c+' ('+p+'% of system)';};
+const read=(el)=>{if(!out||!el)return;const st=el.getAttribute('data-status'),c=+el.getAttribute('data-count')||0,t=+el.getAttribute('data-total')||0,sc=el.getAttribute('data-scope')||'';const p=t?Math.round(c*100/t):0;out.textContent=sc+' \u2014 '+((window.SL&&SL[st])||st)+': '+c+' ('+p+'% '+((window.SYSW)||'of system')+')';};
 segs.forEach(s=>{s.style.cursor='pointer';
 s.addEventListener('mouseenter',()=>{s.style.stroke='#fff';s.style.strokeWidth='2';s.style.filter='brightness(1.08)';read(s);});
 s.addEventListener('mouseleave',()=>{s.style.stroke='';s.style.strokeWidth='';s.style.filter='';if(out)out.textContent='';});});
@@ -391,13 +402,68 @@ Higher = attack first; it is the sort order of the table.</li>
 <li><b>Exploitable</b> — <span class="b" style="background:#d1495b;color:#fff">yes</span> = usable AND password known ·
 <span class="b" style="background:#e0a458;color:#fff">RFC only</span> = usable but only over RFC (type System/Communication) ·
 <span class="b" style="background:#cbd5e0;color:#1b2733">no</span>.</li>
-<li><b>Status</b> —
-<span class="b" style="background:#d1495b;color:#fff">cracked</span>
-<span class="b" style="background:#e0a458;color:#fff">partial</span>
-<span class="b" style="background:#4098d7;color:#fff">to_crack</span>
-<span class="b" style="background:#829ab1;color:#fff">password_disabled</span>
-<span class="b" style="background:#cbd5e0;color:#1b2733">no hash</span>.</li>
+<li><b>Statut</b> —
+<span class="b" style="background:#d1495b;color:#fff">cassé</span>
+<span class="b" style="background:#e0a458;color:#fff">partiel</span>
+<span class="b" style="background:#4098d7;color:#fff">à casser</span>
+<span class="b" style="background:#829ab1;color:#fff">mot de passe désactivé</span>
+<span class="b" style="background:#cbd5e0;color:#1b2733">pas de hash</span>.</li>
 </ul>
+</section>
+"""
+
+
+LEGEND_FR = """
+<section id="legend"><h2>Légende</h2>
+<p class="muted">Comment lire les colonnes de comptes et les variantes de hash.</p>
+<h3 class="muted">CODVN — version du code de mot de passe SAP (quel hash le noyau vérifie à la connexion)</h3>
+<table class="wide"><thead><tr><th>CODVN</th><th>Hash de référence</th><th>Algorithme</th><th>hashcat</th><th>john</th></tr></thead><tbody>
+<tr><td>A–E</td><td>BCODE</td><td>MD5 legacy (« code B » le plus courant ; A/C/D/E rares)</td><td>7700</td><td>sapb</td></tr>
+<tr><td>F</td><td>PASSCODE</td><td>SHA-1, sel = nom d'utilisateur</td><td>7800</td><td>sapg</td></tr>
+<tr><td>G</td><td>PASSCODE (BCODE conservé aussi)</td><td>SHA-1, sel = nom d'utilisateur</td><td>7800</td><td>sapg</td></tr>
+<tr><td>H</td><td>PWDSALTEDHASH</td><td>iSSHA-1 <code>{x-issha,1024}</code></td><td>10300</td><td>saph</td></tr>
+<tr><td>I</td><td>PWDSALTEDHASH (PASSCODE + BCODE conservés)</td><td>iSSHA-1 / iSSHA-512</td><td>10300 / 35000</td><td>saph</td></tr>
+<tr><td>X</td><td>—</td><td>Connexion par mot de passe désactivée</td><td>—</td><td>—</td></tr>
+</tbody></table>
+<p class="muted"><b>Hashs partiels :</b> les modes <b>7701</b> / <b>7801</b> sont les mêmes algorithmes BCODE / PASSCODE mais pour des « demi-hashs » tronqués lus via RFC_READ_TABLE. Cet outil exporte le hash complet depuis USR02, donc 7700 / 7800 s'appliquent ; 7701 / 7801 ne servent que si vous n'avez que le hash partiel. Il n'existe pas de mode SAP 7001 ni 8001.</p>
+<p class="muted">La colonne <b>Hash de référence</b> affiche <code>&lt;type&gt; &lt;variante&gt;</code>. La variante est la version du code SAP : pour BCODE la lettre CODVN (A–E), pour PASSCODE F/G, et pour PWDSALTEDHASH le schéma salé (<code>{x-issha,1024}</code> → <code>x-issha-1024</code>, <code>{x-isSHA512,15000}</code> → <code>x-issha512-15000</code>). Un CODVN plus bas = hash plus faible, plus rapide à casser.</p>
+<h3 class="muted">Type de compte (USTYP)</h3>
+<table class="wide"><thead><tr><th>Code</th><th>Type</th><th>Signification</th></tr></thead><tbody>
+<tr><td>A</td><td>Dialog</td><td>Utilisateur interactif (connexion SAP GUI)</td></tr>
+<tr><td>B</td><td>System</td><td>Traitement de fond / système, RFC, batch — pas de connexion dialog</td></tr>
+<tr><td>C</td><td>Communication</td><td>RFC / communication système à système — pas de connexion dialog</td></tr>
+<tr><td>S</td><td>Service</td><td>Compte de service partagé, connexion dialog possible ; exempté de certains contrôles de politique</td></tr>
+<tr><td>L</td><td>Reference</td><td>Utilisateur de référence accordant des autorisations supplémentaires — ne peut pas se connecter</td></tr>
+</tbody></table>
+<h3 class="muted">Autres colonnes</h3>
+<ul>
+<li><b>Score</b> — priorité de triage : exploitabilité × poids du type de compte × gravité des TCODES critiques du compte. Plus élevé = à attaquer en premier ; c'est l'ordre de tri du tableau.</li>
+<li><b>Exploitable</b> — <span class="b" style="background:#d1495b;color:#fff">yes</span> = utilisable ET mot de passe connu ·
+<span class="b" style="background:#e0a458;color:#fff">RFC only</span> = utilisable mais seulement via RFC (type System/Communication) ·
+<span class="b" style="background:#cbd5e0;color:#1b2733">no</span>.</li>
+<li><b>Statut</b> —
+<span class="b" style="background:#d1495b;color:#fff">cassé</span>
+<span class="b" style="background:#e0a458;color:#fff">partiel</span>
+<span class="b" style="background:#4098d7;color:#fff">à casser</span>
+<span class="b" style="background:#829ab1;color:#fff">mot de passe désactivé</span>
+<span class="b" style="background:#cbd5e0;color:#1b2733">pas de hash</span>.</li>
+</ul>
+</section>
+"""
+
+
+DATA_HELP_FR = """
+<section id="collect"><h2>Récupérer les données</h2>
+<p class="muted">Chaque entrée est un export hors-ligne de table/report. Les colonnes sont appariées par nom, donc exportez
+<b>toutes les colonnes</b> (ne désélectionnez rien). Préférez <b>Unconverted</b> ; <b>Text with tabs</b> fonctionne aussi.</p>
+<table class="wide"><thead><tr><th>Donnée</th><th>Transaction</th><th>Comment exporter</th></tr></thead><tbody>
+<tr><td>Comptes (USR02)</td><td>SE16 / SE16N / SE17</td><td>Ouvrir USR02, télécharger la liste (Unconverted ou Text with tabs). Exporter <b>toutes les colonnes</b> apporte aussi PWDSALTEDHASH et <code>SECURITY_POLICY</code>. SE16N n'a pas de MANDT, donc passez <code>--mandant</code>.</td></tr>
+<tr><td>Historique des mots de passe (USH02)</td><td>SE16 / SE17</td><td>Idem sur USH02 ; importer avec <code>import ush02</code> (ses hashs deviennent l'historique).</td></tr>
+<tr><td>Autorisations (SUIM)</td><td>SUIM</td><td>Utilisateurs par valeurs d'autorisation / par transaction pour les tcodes critiques ; exporter la liste des utilisateurs.</td></tr>
+<tr><td>Politique de mot de passe (RSPARAM)</td><td>SA38 &rarr; RSPARAM / RSPFPAR, ou RZ11</td><td>Lancer le report (ou lire RZ11), exporter la liste des paramètres ; importer avec <code>import params</code>.</td></tr>
+<tr><td>Politiques de sécurité (détail)</td><td>SECPOL, ou SE16 sur <code>SECPOL</code> / <code>SECPOLATTR</code></td><td>La transaction <code>SECPOL</code> affiche les attributs de chaque politique ; ou exporter les tables <code>SECPOL</code> (politiques) et <code>SECPOLATTR</code> (attribut &rarr; valeur). Pas encore importé — USR02 ne donne que l'affectation par compte.</td></tr>
+</tbody></table>
+<p class="muted">Puis <code>saperlipopette import auto exports/*</code> détecte automatiquement le type de chaque fichier.</p>
 </section>
 """
 
@@ -416,7 +482,7 @@ def _detail_table(data: ReportData, sid: str, mandt: str, since: str | None = No
     head_cells = []
     for i in keep:
         t = " data-type='num'" if i in num_cols else ""
-        head_cells.append(f"<th{t}>{_esc(DETAIL_COLUMNS[i])}</th>")
+        head_cells.append(f"<th{t}>{_esc(i18n.col_label(_LANG, DETAIL_COLUMNS[i]))}</th>")
     head = "".join(head_cells)
     body = []
     for row in rows:
@@ -444,6 +510,8 @@ def _detail_table(data: ReportData, sid: str, mandt: str, since: str | None = No
 
 
 def build_html(data: ReportData, output: str | Path) -> Path:
+    global _LANG
+    _LANG = i18n.norm_lang(data.lang)
     status_totals: dict[str, int] = {s: 0 for s in STATUSES}
     for st in data.stats:
         for k, v in st.by_status.items():
@@ -451,16 +519,16 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     status_series = [(k, v) for k, v in status_totals.items() if v]
 
     card_data = [
-        ("Accounts", data.total_accounts),
-        ("Cracked", data.total_cracked),
-        ("Exploitable", data.total_exploitable),
-        ("Compromised + critical", sum(1 for s in data.scored if s.exploitable and s.critical)),
-        ("Findings", len(data.findings)),
+        (_t("card.accounts"), data.total_accounts),
+        (_t("card.cracked"), data.total_cracked),
+        (_t("card.exploitable"), data.total_exploitable),
+        (_t("card.compromised_critical"), sum(1 for s in data.scored if s.exploitable and s.critical)),
+        (_t("card.findings"), len(data.findings)),
     ]
     if data.since:
         s10 = data.since[:10]
         new_count = sum(1 for s in data.scored if s.user.cracked_at and s.user.cracked_at[:10] >= s10)
-        card_data.append((f"New cracks since {s10}", new_count))
+        card_data.append((f"{_t('card.new_since')} {s10}", new_count))
     cards = "".join(
         f"<div class='card'><div class='n'>{n}</div><div class='l'>{_esc(label)}</div></div>"
         for label, n in card_data
@@ -470,9 +538,13 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     for f in data.findings:
         color = SEV_COLOR.get(f.severity, "#2a6fb0")
         body = _finding_body(f, color)
-        more = f"<p class='muted'>… showing {len(f.items)} of {f.count}</p>" if f.count > len(f.items) else ""
+        more = (
+            f"<p class='muted'>{_t('findings.showing', shown=len(f.items), count=f.count)}</p>"
+            if f.count > len(f.items)
+            else ""
+        )
         note = f"<p class='muted'>{_esc(f.note)}</p>" if f.note else ""
-        owasp = f"<p class='muted'>OWASP SAP Pentest Playbook — {_esc(f.owasp)}</p>" if f.owasp else ""
+        owasp = f"<p class='muted'>{_t('findings.owasp')} {_esc(f.owasp)}</p>" if f.owasp else ""
         findings_html.append(
             f"<details open id='finding-{_esc(f.key)}' style='scroll-margin-top:60px'>"
             f"<summary><span class='sev' style='background:{color}'>{_esc(f.severity)}</span> "
@@ -489,7 +561,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         f"<div class='findings-wrap'><nav class='findings-nav'>{fnav}</nav>"
         f"<div class='findings-body'>{''.join(findings_html)}</div></div>"
         if findings_html
-        else "<p class='muted'>No finding.</p>"
+        else f"<p class='muted'>{_t('findings.none')}</p>"
     )
     cracked_sc = [
         sc for sc in data.scored if sc.user.status.status.value == "cracked" and sc.user.status.password
@@ -514,7 +586,9 @@ def build_html(data: ReportData, output: str | Path) -> Path:
                 f"<button class='copy' data-copy=\"{_attr(bn)}\" title='Copy login'>{_esc(bn)}</button>"
                 for sid, mandt, bn in accts[:20]
             )
-            more = f" <span class='muted'>+{len(accts) - 20} more</span>" if len(accts) > 20 else ""
+            more = (
+                f" <span class='muted'>+{len(accts) - 20} {_t('pw.more')}</span>" if len(accts) > 20 else ""
+            )
             cls = " class='sharedpw'" if c >= 2 else ""
             pw_rows += (
                 f"<tr{cls}><td>{rank}</td><td><code>{_esc(_mask(pw))}</code></td>"
@@ -522,16 +596,15 @@ def build_html(data: ReportData, output: str | Path) -> Path:
             )
         has_reused = any(getattr(f, "key", "") == "reused_passwords" for f in data.findings)
         link = (
-            " &mdash; <a href='#' data-goto-finding='reused_passwords'>see the reused-passwords finding</a>"
+            f" &mdash; <a href='#' data-goto-finding='reused_passwords'>{_t('pw.see_finding')}</a>"
             if has_reused
             else ""
         )
         pw_html = (
-            "<h3 class='muted'>Password reuse &amp; most common passwords</h3>"
-            f"<p class='muted'>{len(cracked_sc)} cracked account(s) use {unique} distinct password(s); "
-            f"{reused_accounts} account(s) share a password with at least one other "
-            f"(shared ones highlighted){link}.</p>"
-            "<table class='wide'><thead><tr><th>#</th><th>Password</th><th>Accounts</th><th>Logins</th></tr>"
+            f"<h3 class='muted'>{_t('pw.title')}</h3>"
+            f"<p class='muted'>{_t('pw.intro', cracked=len(cracked_sc), unique=unique, reused=reused_accounts)}{link}.</p>"
+            f"<table class='wide'><thead><tr><th>{_t('pw.col_rank')}</th><th>{_t('pw.col_password')}</th>"
+            f"<th>{_t('pw.col_accounts')}</th><th>{_t('pw.col_logins')}</th></tr>"
             f"</thead><tbody>{pw_rows}</tbody></table>"
         )
     combo_totals: dict[str, int] = {}
@@ -541,7 +614,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     if combo_totals:
         cols = list(data.stats)
         head = (
-            "<th>Hashes held</th>"
+            f"<th>{_t('hashes.col_held')}</th>"
             + "".join(f"<th>{_esc(st.sid)}/{_esc(st.mandt)}</th>" for st in cols)
             + "<th>Total</th>"
         )
@@ -551,17 +624,14 @@ def build_html(data: ReportData, output: str | Path) -> Path:
             body += f"<tr><td>{_combo_chips(k)}</td>{cells}<td><b>{total}</b></td></tr>"
         grand = sum(st.accounts for st in cols)
         foot = (
-            "<tr class='tot'><td><b>All accounts</b></td>"
+            f"<tr class='tot'><td><b>{_t('hashes.all_accounts')}</b></td>"
             + "".join(f"<td><b>{st.accounts}</b></td>" for st in cols)
             + f"<td><b>{grand}</b></td></tr>"
         )
         combo_html = (
-            "<section id='hashes'><h2>Password hashes held</h2>"
-            "<p class='muted'>Accounts grouped by the exact set of current password hashes they hold "
-            "(history excluded), per system and overall. A legacy-only account is a prime cracking target.</p>"
-            "<p class='muted'><b>No hash</b> means USR02 holds no BCODE/PASSCODE/PWDSALTEDHASH for the "
-            "account: usually SSO / SNC / certificate-only logon, a password never set or cleared, or a "
-            "purely technical account. It cannot be cracked — but confirm it cannot still log on another way.</p>"
+            f"<section id='hashes'><h2>{_t('hashes.title')}</h2>"
+            f"<p class='muted'>{_t('hashes.intro')}</p>"
+            f"<p class='muted'>{_t('hashes.no_hash')}</p>"
             f"<table class='wide'><thead><tr>{head}</tr></thead><tbody>{body}{foot}</tbody></table>"
             + pw_html
             + "</section>"
@@ -571,7 +641,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 
     status_opts = "".join(
         f"<div class='ddopt' data-value='{_attr(s)}'>"
-        f"<span class='dot' style='background:{STATUS_COLOR.get(s, '#829ab1')}'></span>{_esc(s)}</div>"
+        f"<span class='dot' style='background:{STATUS_COLOR.get(s, '#829ab1')}'></span>{_esc(i18n.value_label(_LANG, s))}</div>"
         for s in STATUSES
     )
     param_blocks = []
@@ -582,24 +652,22 @@ def build_html(data: ReportData, output: str | Path) -> Path:
             if name in pol:
                 note = weak.get(name)
                 flag = (
-                    f"<span class='b' style='background:#d1495b;color:#fff'>weak</span> {_esc(note)}"
+                    f"<span class='b' style='background:#d1495b;color:#fff'>{_t('policy.weak')}</span>"
+                    f" {_esc(i18n.reason_label(_LANG, note))}"
                     if note
-                    else "<span class='b' style='background:#3eb489;color:#fff'>ok</span>"
+                    else f"<span class='b' style='background:#3eb489;color:#fff'>{_t('policy.ok')}</span>"
                 )
                 rows += (
                     f"<tr><td><code>{_esc(name)}</code></td><td>{_esc(pol[name])}</td><td>{flag}</td></tr>"
                 )
         param_blocks.append(
-            f"<h3 class='muted'>{_esc(psid)} — instance parameters</h3>"
-            "<table class='wide'><thead><tr><th>Parameter</th><th>Value</th><th>Assessment</th></tr>"
+            f"<h3 class='muted'>{_esc(_t('policy.instance_params', sid=psid))}</h3>"
+            f"<table class='wide'><thead><tr><th>{_t('policy.col_parameter')}</th>"
+            f"<th>{_t('policy.col_value')}</th><th>{_t('policy.col_assessment')}</th></tr>"
             f"</thead><tbody>{rows}</tbody></table>"
         )
     if not param_blocks:
-        param_blocks.append(
-            "<p class='muted'>No password-policy parameters imported. Run report <b>RSPARAM</b> "
-            "(or <b>RSPFPAR</b>) in SA38 — or read the values in RZ11 — export the list, then "
-            "import it with <code>saperlipopette import params &lt;file&gt; --sid SID</code>.</p>"
-        )
+        param_blocks.append(f"<p class='muted'>{_t('policy.no_params')}</p>")
     secpol: dict[str, int] = {}
     for sc in data.scored:
         sp = (sc.user.fields.get("SECURITY_POLICY") or "").strip()
@@ -611,62 +679,65 @@ def build_html(data: ReportData, output: str | Path) -> Path:
             for n, c in sorted(secpol.items(), key=lambda kv: -kv[1])
         )
         param_blocks.append(
-            "<h3 class='muted'>Per-user security policies (USR02.SECURITY_POLICY)</h3>"
-            "<p class='muted'>Read from the <code>SECURITY_POLICY</code> column of the USR02 export. "
-            "These accounts carry an individual security policy (NetWeaver 7.31+) that "
-            "can override the instance parameters above — evaluate them against their own policy, "
-            "not the global one. Each policy\u2019s actual rules live in transaction "
-            "<code>SECPOL</code> (tables <code>SECPOL</code> / <code>SECPOLATTR</code>), "
-            "not in USR02.</p>"
-            "<table class='mini'><thead><tr><th>Policy</th><th>Accounts</th></tr></thead>"
+            f"<h3 class='muted'>{_t('policy.secpol_title')}</h3>"
+            f"<p class='muted'>{_t('policy.secpol_note')}</p>"
+            f"<table class='mini'><thead><tr><th>{_t('policy.secpol_policy')}</th>"
+            f"<th>{_t('policy.secpol_accounts')}</th></tr></thead>"
             f"<tbody>{sp_rows}</tbody></table>"
         )
     policy_html = (
-        "<section id='policy'><h2>Password policy</h2>"
-        "<p class='muted'>Password policy is set per <b>instance (SID)</b> via login/* profile "
-        "parameters, not per client. Weak settings are flagged and also listed under Findings.</p>"
-        + "".join(param_blocks)
-        + "</section>"
+        f"<section id='policy'><h2>{_t('policy.title')}</h2>"
+        f"<p class='muted'>{_t('policy.intro')}</p>" + "".join(param_blocks) + "</section>"
     )
 
     detail_sections = "".join(
-        f"<details><summary>{_esc(sid)} / client {_esc(mandt)} — {len(data.rows_for(sid, mandt))} accounts</summary>"
-        "<div class='fbar'><input class='filter' placeholder='Filter by login...'> "
+        f"<details><summary>{_esc(_t('accounts.system_client', sid=sid, mandt=mandt, n=len(data.rows_for(sid, mandt))))}</summary>"
+        f"<div class='fbar'><input class='filter' placeholder='{_t('accounts.filter')}'> "
         "<span class='statusdd' data-value=''>"
-        "<button type='button' class='ddbtn'>All statuses<span class='ddcaret'>▾</span></button>"
-        f"<div class='ddmenu'><div class='ddopt' data-value=''>All statuses</div>{status_opts}</div></span> "
+        f"<button type='button' class='ddbtn'>{_t('accounts.all_statuses')}<span class='ddcaret'>▾</span></button>"
+        f"<div class='ddmenu'><div class='ddopt' data-value=''>{_t('accounts.all_statuses')}</div>{status_opts}</div></span> "
         "<span class='fcount muted'></span></div>"
         f"{_detail_table(data, sid, mandt, data.since)}</details>"
         for sid, mandt in data.systems
     )
 
-    links = [("overview", "Overview")]
+    links = [("overview", _t("nav.overview"))]
     if combo_html:
-        links.append(("hashes", "Hashes"))
-    links.append(("policy", "Policy"))
-    links += [("findings", "Findings"), ("accounts", "Accounts"), ("collect", "Data"), ("legend", "Legend")]
+        links.append(("hashes", _t("nav.hashes")))
+    links.append(("policy", _t("nav.policy")))
+    links += [
+        ("findings", _t("nav.findings")),
+        ("accounts", _t("nav.accounts")),
+        ("collect", _t("nav.data")),
+        ("legend", _t("nav.legend")),
+    ]
     nav = "<nav class='nav'>" + "".join(f"<a href='#{i}'>{_esc(t)}</a>" for i, t in links) + "</nav>"
 
-    big_note = " · large dataset — the Excel report may open faster" if data.total_accounts > 10_000 else ""
+    big_note = f" · {_t('big_dataset')}" if data.total_accounts > 10_000 else ""
     status_legend = _status_legend(status_series)
+    sl_json = json.dumps({st: i18n.value_label(_LANG, st) for st in STATUSES}, ensure_ascii=False)
+    status_js = f"<script>window.SL={sl_json};window.SYSW={json.dumps(_t('ov.of_system'), ensure_ascii=False)};</script>"
+    legend_block = LEGEND if _LANG == "en" else LEGEND_FR
+    data_block = DATA_HELP if _LANG == "en" else DATA_HELP_FR
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Saperlipopette report</title><style>{CSS}</style></head><body>
-<header><h1>Saperlipopette — SAP USR02 analysis</h1><div class="meta">Generated {_esc(data.generated_at)} · offline report{big_note}</div></header>
+<header><h1>Saperlipopette — {_esc(_t("subtitle"))}</h1><div class="meta">{_esc(_t("generated"))} {_esc(data.generated_at)} · {_esc(_t("offline"))}{big_note}</div></header>
 {nav}
 <main>
 <section id="overview"><div class="cards">{cards}</div>
-<h2>Overview</h2><div class="charts">
-<div style="flex:1 1 100%"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}{status_legend}<div id="barreadout" class="muted" style="min-height:18px;font-size:13px;margin-top:4px"></div></div>
+<h2>{_esc(_t("ov.overview"))}</h2><div class="charts">
+<div style="flex:1 1 100%"><h3 class="muted">{_esc(_t("ov.status_per_system"))}</h3>{_svg_stacked_bars(data.stats)}{status_legend}<div id="barreadout" class="muted" style="min-height:18px;font-size:13px;margin-top:4px"></div></div>
 </div></section>
 {combo_html}
 {policy_html}
-<section id="findings"><h2>Findings</h2>{findings_section}</section>
-<section id="accounts"><h2>Accounts</h2><p class="muted">Click a login to copy it, or ⧉ to copy the CLI command that shows that account.</p>{detail_sections}</section>
-{DATA_HELP}
-{LEGEND}
+<section id="findings"><h2>{_esc(_t("findings.title"))}</h2>{findings_section}</section>
+<section id="accounts"><h2>{_esc(_t("accounts.title"))}</h2><p class="muted">{_esc(_t("accounts.intro"))}</p>{detail_sections}</section>
+{data_block}
+{legend_block}
 </main>
 <div id="toast" class="toast"></div>
+{status_js}
 {JS}
 </body></html>"""
     path = Path(output)

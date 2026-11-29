@@ -58,5 +58,6 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "src/saperlipopette/config.py" = ["E501"]  # built-in referential data table
+"src/saperlipopette/i18n.py" = ["E501"]  # translation table
 "src/saperlipopette/reports/html.py" = ["E501"]  # inline CSS/SVG markup
 "src/saperlipopette/cli.py" = ["UP007", "UP045"]  # Typer needs Optional[...] for some versions

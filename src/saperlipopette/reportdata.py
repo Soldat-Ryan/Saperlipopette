@@ -50,6 +50,7 @@ class ReportData:
     systems: list[tuple[str, str]] = field(default_factory=list)  # (sid, mandt) in order
     since: str | None = None
     policies: dict[str, dict[str, str]] = field(default_factory=dict)
+    lang: str = "en"
 
     def rows_for(self, sid: str, mandt: str) -> list[list[str]]:
         out = []
@@ -91,16 +92,17 @@ def assemble(
     hide_pwd: bool = False,
     max_items: int = 100_000,
     since: str | None = None,
+    lang: str = "en",
 ) -> ReportData:
     from saperlipopette.db import now_iso
 
     stats = compute_stats(conn, sid, mandt)
     scored = compute_scores(conn, sid, mandt, today)
-    findings = compute_findings(conn, sid, mandt, today, max_items=max_items)
+    findings = compute_findings(conn, sid, mandt, today, max_items=max_items, lang=lang)
     systems = [(s.sid, s.mandt) for s in stats]
     policies: dict[str, dict[str, str]] = {}
     for st in stats:
         pol = policy_for(conn, st.sid, st.label or "")
         if pol:
             policies[st.sid] = pol
-    return ReportData(now_iso(), stats, scored, findings, hide_pwd, systems, since, policies)
+    return ReportData(now_iso(), stats, scored, findings, hide_pwd, systems, since, policies, lang)

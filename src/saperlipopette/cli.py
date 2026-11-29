@@ -727,20 +727,21 @@ def report_cmd(
         Optional[str],
         typer.Option("--since", help="Flag accounts cracked on/after this date (YYYY-MM-DD) as NEW."),
     ] = None,
+    lang: Annotated[str, typer.Option("--lang", help="Report language: en or fr.")] = "en",
 ) -> None:
     """Generate the report: Excel (styled sheets + charts) or standalone offline HTML."""
     if kind not in REPORT_KINDS:
         _fail(ValueError(f"unknown report {kind!r} (expected: {', '.join(REPORT_KINDS)})"))
     try:
         path, conn = _open()
-        data = reportdata.assemble(conn, sid, mandant, hide_pwd=hide_pwd, since=since)
+        data = reportdata.assemble(conn, sid, mandant, hide_pwd=hide_pwd, since=since, lang=lang)
         default = db.output_dir(path) / (f"report.{'xlsx' if kind == 'excel' else 'html'}")
         out = output or default
         out.parent.mkdir(parents=True, exist_ok=True)
         if kind == "html" and split:
             built = []
             for s_sid, s_mandt in data.systems:
-                sub = reportdata.assemble(conn, s_sid, s_mandt, hide_pwd=hide_pwd, since=since)
+                sub = reportdata.assemble(conn, s_sid, s_mandt, hide_pwd=hide_pwd, since=since, lang=lang)
                 sub_out = out.with_name(f"{out.stem}-{s_sid}-{s_mandt}{out.suffix}")
                 build_html(sub, sub_out)
                 built.append(sub_out)
