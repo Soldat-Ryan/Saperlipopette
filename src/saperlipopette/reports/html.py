@@ -263,6 +263,7 @@ summary{cursor:pointer;font-weight:600;padding:6px 0}
 .pill{display:inline-block;background:#d6e2f0;border:1px solid #b9cbe0;border-radius:4px;padding:1px 7px;margin:1px 2px;font-size:12px;color:var(--navy)}
 table.fnd th{position:static;background:#5b7083}td.grp{background:#eef2f7;font-weight:600;color:var(--navy)}
 tr.tot td{border-top:2px solid #9fb3c8;background:#eef2f7}
+tr.sharedpw td{background:#fde7e9}
 .mini{max-width:440px}.wide{max-width:980px}.wide td{white-space:normal}
 button.copy,button.cmd{font:inherit;border:none;background:none;cursor:pointer;color:var(--navy);padding:0}
 button.copy{font-weight:600;text-decoration:underline dotted}
@@ -303,6 +304,7 @@ _secs.forEach(s=>{s.style.display=s.id===id?'':'none';});
 _nav.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+id));window.scrollTo(0,0);}
 _nav.forEach(a=>a.addEventListener('click',(e)=>{e.preventDefault();const id=a.getAttribute('href').slice(1);history.replaceState(null,'','#'+id);_show(id);}));
 _show((location.hash||'#overview').slice(1));
+document.querySelectorAll('[data-goto-finding]').forEach(a=>a.addEventListener('click',(e)=>{e.preventDefault();const k=a.getAttribute('data-goto-finding');_show('findings');const t=document.getElementById('finding-'+k);if(t){t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}}));
 document.querySelectorAll('.findings-nav a').forEach(a=>a.addEventListener('click',(e)=>{e.preventDefault();const t=document.getElementById(a.getAttribute('href').slice(1));if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}}));
 function acctFilter(box){const table=box.querySelector('table');if(!table)return;
 const q=((box.querySelector('.filter')||{}).value||'').trim().toLowerCase();
@@ -496,20 +498,40 @@ def build_html(data: ReportData, output: str | Path) -> Path:
         counts = Counter(sc.user.status.password for sc in cracked_sc)
         unique = len(counts)
         reused_accounts = sum(c for c in counts.values() if c >= 2)
+        by_pw: dict[str, list[tuple[str, str, str]]] = {}
+        for sc in cracked_sc:
+            by_pw.setdefault(sc.user.status.password, []).append((sc.user.sid, sc.user.mandt, sc.user.bname))
 
         def _mask(pw: str) -> str:
             return chr(0x2022) * len(pw) if data.hide_pwd else pw
 
-        pw_rows = "".join(
-            f"<tr><td>{rank}</td><td><code>{_esc(_mask(pw))}</code></td><td>{c}</td></tr>"
-            for rank, (pw, c) in enumerate(counts.most_common(12), 1)
+        pw_rows = ""
+        for rank, (pw, c) in enumerate(counts.most_common(15), 1):
+            accts = by_pw.get(pw, [])
+            chips = " ".join(
+                f"<span class='muted'>{_esc(sid)}/{_esc(mandt)}</span> "
+                f"<button class='copy' data-copy=\"{_attr(bn)}\" title='Copy login'>{_esc(bn)}</button>"
+                for sid, mandt, bn in accts[:20]
+            )
+            more = f" <span class='muted'>+{len(accts) - 20} more</span>" if len(accts) > 20 else ""
+            cls = " class='sharedpw'" if c >= 2 else ""
+            pw_rows += (
+                f"<tr{cls}><td>{rank}</td><td><code>{_esc(_mask(pw))}</code></td>"
+                f"<td>{c}</td><td>{chips}{more}</td></tr>"
+            )
+        has_reused = any(getattr(f, "key", "") == "reused_passwords" for f in data.findings)
+        link = (
+            " &mdash; <a href='#' data-goto-finding='reused_passwords'>see the reused-passwords finding</a>"
+            if has_reused
+            else ""
         )
         pw_html = (
             "<h3 class='muted'>Password reuse &amp; most common passwords</h3>"
             f"<p class='muted'>{len(cracked_sc)} cracked account(s) use {unique} distinct password(s); "
-            f"{reused_accounts} account(s) share a password with at least one other.</p>"
-            "<table class='mini'><thead><tr><th>#</th><th>Password</th><th>Accounts</th></tr></thead>"
-            f"<tbody>{pw_rows}</tbody></table>"
+            f"{reused_accounts} account(s) share a password with at least one other "
+            f"(shared ones highlighted){link}.</p>"
+            "<table class='wide'><thead><tr><th>#</th><th>Password</th><th>Accounts</th><th>Logins</th></tr>"
+            f"</thead><tbody>{pw_rows}</tbody></table>"
         )
     combo_totals: dict[str, int] = {}
     for st in data.stats:

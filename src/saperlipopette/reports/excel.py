@@ -7,8 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from openpyxl import Workbook
-from openpyxl.chart import BarChart, PieChart, Reference
-from openpyxl.chart.series import DataPoint
+from openpyxl.chart import BarChart, Reference
 from openpyxl.chart.shapes import GraphicalProperties
 from openpyxl.drawing.line import LineProperties
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -147,27 +146,20 @@ def _summary_sheet(wb: Workbook, data: ReportData) -> None:
     _autofit(ws, {1: 16, 2: 8, 3: 10, 4: 8, 5: 9, 6: 12, 7: 8, 8: 10, 9: 14, 10: 18, 11: 10})
     ws.column_dimensions["M"].hidden = True
 
-    # Status breakdown helper table, tucked to the right of the summary table (cols N/O).
-    status_col = 14
-    ws.cell(row=header_row, column=status_col, value="Status")
-    ws.cell(row=header_row, column=status_col + 1, value="Accounts")
-    _style_header_cells(ws, header_row, (status_col, status_col + 1))
-    totals = {s: 0 for s in STATUSES}
+    # Per-system status matrix (hidden helper, cols N.. onward) feeding the stacked status chart.
+    statuses_present = [s for s in STATUSES if sum(st.by_status.get(s, 0) for st in data.stats) > 0]
+    mcol0 = 14
+    for j, stv in enumerate(statuses_present):
+        ws.cell(row=header_row, column=mcol0 + j, value=stv)
+    mr = header_row + 1
     for st in data.stats:
-        for k, v in st.by_status.items():
-            totals[k] = totals.get(k, 0) + v
-    sr = header_row + 1
-    slice_colors: list[str] = []
-    for status, n in totals.items():
-        if n:
-            ws.cell(row=sr, column=status_col, value=status)
-            ws.cell(row=sr, column=status_col + 1, value=n)
-            slice_colors.append(STATUS_COLOR.get(status, "6C6C6C"))
-            sr += 1
-    _autofit(ws, {status_col: 18, status_col + 1: 10})
+        for j, stv in enumerate(statuses_present):
+            ws.cell(row=mr, column=mcol0 + j, value=st.by_status.get(stv, 0))
+        mr += 1
+    for j in range(len(statuses_present)):
+        ws.column_dimensions[get_column_letter(mcol0 + j)].hidden = True
 
-    # Charts below the tables. Explicit cm sizes (independent of the wide table
-    # columns); equal heights + same anchor row => tops and bottoms line up.
+    # Charts below the tables (same height + anchor row => tops and bottoms line up).
     chart_row = last + 3
     chart_h = 11  # cm
     if last >= header_row + 1:
@@ -186,20 +178,23 @@ def _summary_sheet(wb: Workbook, data: ReportData) -> None:
         bar.height, bar.width = chart_h, 17
         ws.add_chart(bar, f"A{chart_row}")
 
-    if sr > header_row + 1:
-        pie = PieChart()
-        pie.title = "Accounts by status"
-        labels = Reference(ws, min_col=status_col, min_row=header_row + 1, max_row=sr - 1)
-        vals = Reference(ws, min_col=status_col + 1, min_row=header_row, max_row=sr - 1)
-        pie.add_data(vals, titles_from_data=True)
-        pie.set_categories(labels)
-        serie = pie.series[0]
-        for i, color in enumerate(slice_colors):
-            dp = DataPoint(idx=i)
-            dp.graphicalProperties = GraphicalProperties(solidFill=color)
-            serie.data_points.append(dp)
-        pie.height, pie.width = chart_h, 12
-        ws.add_chart(pie, f"J{chart_row}")
+        stacked = BarChart()
+        stacked.title = "Accounts by status, per system"
+        stacked.type = "bar"
+        stacked.grouping = "stacked"
+        stacked.overlap = 100
+        stacked.gapWidth = 60
+        sdata = Reference(
+            ws, min_col=mcol0, max_col=mcol0 + len(statuses_present) - 1, min_row=header_row, max_row=last
+        )
+        stacked.add_data(sdata, titles_from_data=True)
+        stacked.set_categories(cats)
+        for i, serie in enumerate(stacked.series):
+            serie.graphicalProperties = GraphicalProperties(
+                solidFill=STATUS_COLOR.get(statuses_present[i], "6C6C6C")
+            )
+        stacked.height, stacked.width = chart_h, 17
+        ws.add_chart(stacked, f"J{chart_row}")
 
 
 def _codvn_sheet(wb: Workbook, data: ReportData) -> None:
@@ -351,22 +346,31 @@ def _passwords_sheet(wb: Workbook, data: ReportData) -> None:
         ws["A3"] = "No cracked password yet."
         return
     counts = Counter(sc.user.status.password for sc in cracked)
+    by_pw: dict[str, list[str]] = {}
+    for sc in cracked:
+        by_pw.setdefault(sc.user.status.password, []).append(f"{sc.user.sid}/{sc.user.mandt} {sc.user.bname}")
     reused = sum(c for c in counts.values() if c >= 2)
     ws["A3"] = (
         f"{len(cracked)} cracked account(s), {len(counts)} distinct password(s); "
-        f"{reused} share a password with at least one other."
+        f"{reused} share a password with at least one other. See the 'Passwords reused between "
+        f"accounts' finding (Findings sheet)."
     )
     row = 5
-    for c, name in enumerate(("#", "Password", "Accounts"), start=1):
+    for c, name in enumerate(("#", "Password", "Accounts", "Logins"), start=1):
         ws.cell(row=row, column=c, value=name)
-    _style_header(ws, row, 3)
+    _style_header(ws, row, 4)
     row += 1
+    shared_fill = PatternFill("solid", fgColor="FDE7E9")
     for rank, (pw, cnt) in enumerate(counts.most_common(50), 1):
         ws.cell(row=row, column=1, value=rank)
         ws.cell(row=row, column=2, value=(chr(0x2022) * len(pw)) if data.hide_pwd else pw)
         ws.cell(row=row, column=3, value=cnt)
+        ws.cell(row=row, column=4, value=" | ".join(by_pw.get(pw, [])))
+        if cnt >= 2:
+            for col in range(1, 5):
+                ws.cell(row=row, column=col).fill = shared_fill
         row += 1
-    _autofit(ws, {1: 6, 2: 30, 3: 12})
+    _autofit(ws, {1: 6, 2: 28, 3: 10, 4: 70})
 
 
 def build_excel(data: ReportData, output: str | Path) -> Path:
