@@ -215,6 +215,10 @@ COL_LABELS = {
 
 # Finding title/note translations, keyed by finding key. English comes from findings.py.
 FINDINGS_FR = {
+    "data_anomalies": (
+        "Comptes avec des anomalies de données",
+        "Valeurs USR02 mal formées ou incohérentes - possible écriture directe en base ou export cassé.",
+    ),
     "default_password_in_use": (
         "Comptes utilisant encore un mot de passe par défaut connu",
         "Vérification hors-ligne contre les mots de passe par défaut publiés par SAP "
@@ -329,6 +333,42 @@ def account_reason(lang: str, reason: str) -> str:
         ]
         return f"verrouillé ({uflag} : {', '.join(fr)})"
     return reason
+
+
+ANOMALY_FR = {
+    "leading space": "espace en tête",
+    "inner space": "espace interne",
+    "unicode space": "espace unicode",
+    "control chars": "caractères de contrôle",
+    "invisible chars": "caractères invisibles",
+    "lowercase": "minuscules",
+    "non-ASCII": "non-ASCII",
+    "homoglyph": "homoglyphe",
+    "invalid value": "valeur invalide",
+    "malformed": "mal formé",
+    "after GLTGB (never valid)": "postérieur à GLTGB (jamais valide)",
+}
+_ANOMALY_PREFIX_FR = {
+    "unknown code version ": "version de code inconnue ",
+    "unknown user type ": "type d’utilisateur inconnu ",
+    "unknown lock bits ": "bits de verrou inconnus ",
+    "inconsistent lock value ": "valeur de verrou incohérente ",
+}
+
+
+def anomaly_label(lang: str, anomaly: str) -> str:
+    """Translate one field-anomaly string ("FIELD: reason"); the field name stays as-is."""
+    if norm_lang(lang) != "fr":
+        return anomaly
+    field, sep, rest = anomaly.partition(": ")
+    if not sep:
+        return anomaly
+    if rest in ANOMALY_FR:
+        return f"{field}: {ANOMALY_FR[rest]}"
+    for en, fr in _ANOMALY_PREFIX_FR.items():
+        if rest.startswith(en):
+            return f"{field}: {fr}{rest[len(en) :]}"
+    return anomaly
 
 
 def xl(lang: str, key: str) -> str:

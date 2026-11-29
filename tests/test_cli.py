@@ -95,3 +95,28 @@ def test_workspace_use(run):
     assert r.exit_code == 0 and "w1" in r.output
     r = run("workspace", "list")
     assert "*" in r.output and "w1" in r.output
+
+
+def test_findings_command(run, fixtures):
+    run("workspace", "create", "client")
+    run("-w", "client", "import", "usr02", str(fixtures["se16"]), "--sid", "SYN", "--yes")
+    r = run("-w", "client", "findings")
+    assert r.exit_code == 0, r.output
+    r = run("-w", "client", "findings", "--format", "json")
+    assert r.exit_code == 0
+    import json as _json
+
+    data = _json.loads(r.output)
+    assert isinstance(data, list)
+    assert all({"key", "severity", "title", "count"} <= set(f) for f in data)
+    r = run("-w", "client", "findings", "-f", "csv")
+    assert r.exit_code == 0 and "severity,key,count" in r.output
+    r = run("-w", "client", "findings", "-f", "bogus")
+    assert r.exit_code == 1
+
+
+def test_users_exploitability_summary(run, fixtures):
+    run("workspace", "create", "client")
+    run("-w", "client", "import", "usr02", str(fixtures["se16"]), "--sid", "SYN", "--yes")
+    r = run("-w", "client", "users")
+    assert r.exit_code == 0 and "exploitable:" in r.output

@@ -1,5 +1,7 @@
 """Command-line interface (Typer)."""
 
+import csv
+import json
 import sys
 from pathlib import Path
 from typing import Annotated, Optional
@@ -21,13 +23,16 @@ from saperlipopette import (
     wordlists,
 )
 from saperlipopette.cracking import Tool
+from saperlipopette.findings import compute_findings
 from saperlipopette.hashes import ROLES, STATUSES, Role
 from saperlipopette.parsers.suim import SuimParseError
 from saperlipopette.parsers.usr02 import USR02_FORMATS, ParseError
 from saperlipopette.render import (
     console,
     error,
+    exploitability_summary,
     file_header,
+    findings_table,
     info,
     plan_header,
     render_diff,
@@ -42,6 +47,7 @@ from saperlipopette.render import (
     warn,
 )
 from saperlipopette.reports import build_excel, build_html
+from saperlipopette.scoring import compute_scores
 from saperlipopette.textio import read_text_file
 
 WORDLIST_KINDS = ("cracked", "escalate", "context", "defaults")
@@ -658,6 +664,9 @@ def users_cmd(
     total = len(users)
     if limit:
         users = users[:limit]
+    smap = {(sc.user.sid, sc.user.mandt, sc.bname): sc for sc in compute_scores(conn, sid, mandant)}
+    shown_scored = [smap[k] for u in users if (k := (u.sid, u.mandt, u.bname)) in smap]
+    console.print(exploitability_summary(shown_scored))
     console.print(users_table(users, hide_pwd))
     info(f"{len(users)} account(s) shown out of {total} matching")
 
@@ -677,6 +686,54 @@ def stats_cmd(
         info("nothing imported yet")
         return
     render_stats(stats)
+
+
+FINDINGS_FORMATS = ("table", "json", "csv")
+
+
+@app.command("findings")
+def findings_cmd(
+    sid: Annotated[Optional[str], typer.Option("--sid", help="Only this SID.")] = None,
+    mandant: Annotated[Optional[str], typer.Option("--mandant", "-m", help="Only this client.")] = None,
+    fmt: Annotated[
+        str,
+        typer.Option("--format", "-f", help=f"{', '.join(FINDINGS_FORMATS)}.", case_sensitive=False),
+    ] = "table",
+    lang: Annotated[str, typer.Option("--lang", help="table/json text language: en or fr.")] = "en",
+    max_items: Annotated[int, typer.Option("--max-items", help="Example accounts kept per finding.")] = 50,
+) -> None:
+    """Security and data-quality findings for the current snapshots (table, JSON or CSV)."""
+    fmt = fmt.lower()
+    if fmt not in FINDINGS_FORMATS:
+        _fail(ValueError(f"unknown format {fmt!r} (expected: {', '.join(FINDINGS_FORMATS)})"))
+    try:
+        _, conn = _open()
+        findings = compute_findings(conn, sid, mandant, max_items=max_items, lang=lang)
+    except KNOWN_ERRORS as exc:
+        _fail(exc)
+    if fmt == "json":
+        payload = [
+            {
+                "key": f.key,
+                "severity": f.severity,
+                "title": f.title,
+                "count": f.count,
+                "items": f.items,
+                "note": f.note,
+                "owasp": f.owasp,
+                "owasp_url": f.owasp_url,
+            }
+            for f in findings
+        ]
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    elif fmt == "csv":
+        w = csv.writer(sys.stdout)
+        w.writerow(["severity", "key", "count", "title", "note", "owasp", "items"])
+        for f in findings:
+            w.writerow([f.severity, f.key, f.count, f.title, f.note, f.owasp, " | ".join(f.items)])
+    else:
+        console.print(findings_table(findings))
+        info(f"{len(findings)} finding(s)")
 
 
 @app.command("diff")

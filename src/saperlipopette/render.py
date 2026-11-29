@@ -360,3 +360,35 @@ def render_stats(stats: list[SystemStats]) -> None:
         for (kind, variant, role), (total, cracked) in sorted(s.hashes.items()):
             hashes_t.add_row(kind, variant, role, str(total), t(cracked, "bold red" if cracked else ""))
         console.print(hashes_t)
+
+
+# --------------------------------------------------------------------------- findings / summary
+
+SEVERITY_STYLE = {"critical": "bold red", "high": "red", "medium": "yellow", "info": "dim"}
+
+
+def findings_table(findings: Iterable) -> Table:
+    """Compact table of findings: severity, count, title."""
+    tbl = Table(header_style="bold")
+    tbl.add_column("Severity")
+    tbl.add_column("N", justify="right")
+    tbl.add_column("Finding")
+    for f in findings:
+        tbl.add_row(Text(f.severity, SEVERITY_STYLE.get(f.severity, "")), str(f.count), f.title)
+    return tbl
+
+
+def exploitability_summary(scored: Iterable) -> Text:
+    """One-line triage header: exploitable / of which critical / RFC-only / cracked."""
+    scored = list(scored)
+    expl = sum(1 for s in scored if s.exploitable)
+    crit = sum(1 for s in scored if s.exploitable and s.critical)
+    rfc = sum(1 for s in scored if s.rfc_only)
+    cracked = sum(1 for s in scored if s.user.status.status == Status.CRACKED)
+    line = Text()
+    line.append("exploitable: ", "bold")
+    line.append(str(expl), "bold red" if expl else "bold")
+    if crit:
+        line.append(f" (critical: {crit})", "bold red")
+    line.append(f"  ·  RFC-only: {rfc}  ·  cracked: {cracked}")
+    return line

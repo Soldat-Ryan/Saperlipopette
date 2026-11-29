@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 from saperlipopette.defaults import STANDARD_ACCOUNTS, defaults_for, matched_default
 from saperlipopette.hashes import Kind, Status
-from saperlipopette.i18n import FINDINGS_FR, norm_lang
+from saperlipopette.i18n import FINDINGS_FR, anomaly_label, norm_lang
 from saperlipopette.names import lookalike_groups
 from saperlipopette.params import policy_for, policy_weaknesses
 from saperlipopette.sapcrypt import is_salted_hash
@@ -243,6 +243,20 @@ def compute_findings(
         "Accounts with control characters in their name",
         corrupt,
         "Not creatable via SU01: direct DB write or broken interface.",
+    )
+
+    # 8. Field-level data anomalies (malformed values, unknown codes, odd lock bits).
+    anomaly_items = [
+        f"{_label(s)} — " + "; ".join(anomaly_label(lang, a) for a in s.user.anomalies)
+        for s in scored
+        if s.user.anomalies
+    ]
+    add(
+        "data_anomalies",
+        "info",
+        "Accounts with field-level data anomalies",
+        anomaly_items,
+        "Malformed or inconsistent USR02 values - possible direct DB writes or a broken export.",
     )
 
     order = {"critical": 0, "high": 1, "medium": 2, "info": 3}
