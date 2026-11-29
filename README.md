@@ -14,6 +14,58 @@ Repository: <https://gitlab.com/Soldat-Ryan/saperlipopette>
 > policy-parameter parsers await confirmation against a real export. The previous single-file script
 > is kept in `legacy/` (git-ignored) for reference.
 
+## What it is — and what it isn't
+
+Saperlipopette is an **analysis and triage** tool for the credential side of a SAP pentest, not an
+attack framework. It never touches a live system: it works entirely from a **USR02 export** you
+already obtained — that export is its one prerequisite. It classifies the password hashes, drives the
+offline cracking workflow, and ranks the results so you know **which cracked accounts are worth
+using**: those that hold the transactions and authorizations that let you pivot further into the
+landscape. Actually logging on and running those transactions stays in your hands.
+
+Typical use: you have a USR02 dump (optionally USH02, SUIM, profile parameters) from an authorized
+engagement and you want to get from "a few thousand rows" to "these N accounts are cracked, usable,
+and sit on critical transactions" — with an evidence trail and a report to hand over.
+
+### Still useful when the landscape uses SSO
+
+SSO changes *how* users authenticate, not whether USR02 exists. In practice the password hash is
+usually **still present** for most accounts (SSO bolted on top, a fallback kept enabled), and the SAP
+kernel keeps accepting password logon over **SAP GUI and RFC** even when the portal enforces SSO — so
+a cracked USR02 hash can bypass SSO entirely. The tool makes that gap measurable: which accounts
+still hold a live, crackable hash; which genuinely have password logon disabled (`CODVN X`, or
+`DISABLE_PASSWORD_LOGON` / `login/disable_password_logon` via the imported policy); and which
+technical / RFC accounts — almost always password-based — stay exploitable. It does **not** read the
+SSO configuration itself (external-identity mappings live in other tables); it answers the pentest
+question: *what is still attackable by password despite SSO.*
+
+### Hash handling, downward compatibility, and cracking
+
+This is where the tool earns its keep. A USR02 row often carries **several** password hashes — a
+legacy `BCODE` (MD5, upper-cased, truncated to 8 chars), a `PASSCODE` (SHA-1), a modern salted
+`PWDSALTEDHASH` (iSSHA-1/512) — plus history (`USH02`, `OCOD*`). Saperlipopette classifies each by
+`CODVN` and by **role**: the hash the kernel actually checks at logon, a weaker hash of the *same*
+password (an escalation shortcut), and stale / history hashes worth cracking anyway. See
+[`RULES.md`](RULES.md) for the full classification.
+
+**Downward compatibility is the lever.** When `login/password_downwards_compatibility` is left > 0,
+the kernel still accepts the old `BCODE` / `PASSCODE` at logon even when a strong salted hash also
+exists — so you crack the *weak, fast* hash (MD5, case-insensitive, 8 characters) and log in anyway.
+The tool flags **legacy-only** accounts and tunes each finding to the actual parameter value
+(`0` = legacy not usable for logon, unset = unknown, `> 0` = legacy still live).
+
+It also removes the cracking busywork:
+
+- exports hashes split by kind and role, with **ready-to-run hashcat / john commands** and the
+  correct modes and formats (`7700` / `7800` / `10300` / `35000`, `sapb` / `sapg` / `saph`);
+- **consolidates across clients and roles** into one file per hash type — crack once, and every
+  account that shares a hash is attributed automatically (cracks are matched by hash value, so
+  re-importing a potfile is lossless);
+- flags hashes that **cannot be exported safely** (a `BCODE` / `PASSCODE` salted with a BNAME that is
+  unusable as a salt), so you handle them deliberately instead of silently missing them;
+- turns a cracked, case-insensitive `BCODE` into the **full, case-correct password**
+  (`wordlist escalate`), and feeds potfiles back so results stay in sync.
+
 ## Legal and ethical use
 
 **Saperlipopette is for authorized security testing only.** It is built to analyze a SAP `USR02`
