@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -15,6 +16,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from saperlipopette.hashes import STATUSES
+from saperlipopette.params import POLICY_PARAMS, policy_weaknesses
 from saperlipopette.reportdata import DETAIL_COLUMNS, ReportData
 
 # Clean, modern "IT reporting" palette: slate-indigo base with purposeful accents.
@@ -278,16 +280,107 @@ def _findings_sheet(wb: Workbook, data: ReportData) -> None:
     _autofit(ws, {1: 10, 2: 48, 3: 7, 4: 120})
 
 
+def _policy_sheet(wb: Workbook, data: ReportData) -> None:
+    ws = wb.create_sheet("Policy")
+    ws["A1"] = "Password policy"
+    ws["A1"].font = TITLE_FONT
+    ws["A2"] = "Profile parameters are set per instance (SID), not per client."
+    ws["A2"].font = Font(italic=True, color="808080")
+    weak_fill = PatternFill("solid", fgColor="D1495B")
+    ok_fill = PatternFill("solid", fgColor="3EB489")
+    row = 4
+    for sid, pol in sorted(data.policies.items()):
+        ws.cell(row=row, column=1, value=f"{sid} - instance parameters").font = Font(bold=True, color=INK)
+        row += 1
+        for c, name in enumerate(("Parameter", "Value", "Assessment"), start=1):
+            ws.cell(row=row, column=c, value=name)
+        _style_header(ws, row, 3)
+        row += 1
+        weak = dict(policy_weaknesses(pol))
+        for name in POLICY_PARAMS:
+            if name in pol:
+                ws.cell(row=row, column=1, value=name)
+                ws.cell(row=row, column=2, value=pol[name])
+                note = weak.get(name)
+                cell = ws.cell(row=row, column=3, value=(f"WEAK - {note}") if note else "ok")
+                cell.fill = weak_fill if note else ok_fill
+                cell.font = Font(color="FFFFFF", bold=bool(note))
+                row += 1
+        row += 1
+    if not data.policies:
+        ws.cell(row=row, column=1, value=(
+            "No password-policy parameters imported. Run RSPARAM/RSPFPAR in SA38 (or read RZ11), "
+            "then: saperlipopette import params <file> --sid SID."
+        ))
+        row += 2
+    secpol: dict[str, int] = {}
+    for sc in data.scored:
+        sp = (sc.user.fields.get("SECURITY_POLICY") or "").strip()
+        if sp:
+            secpol[sp] = secpol.get(sp, 0) + 1
+    sp_cell = ws.cell(row=row, column=1, value="Per-user security policies (USR02.SECURITY_POLICY)")
+    sp_cell.font = Font(bold=True, color=INK)
+    row += 1
+    if secpol:
+        for c, name in enumerate(("Policy", "Accounts"), start=1):
+            ws.cell(row=row, column=c, value=name)
+        _style_header(ws, row, 2)
+        row += 1
+        for name, cnt in sorted(secpol.items(), key=lambda kv: -kv[1]):
+            ws.cell(row=row, column=1, value=name)
+            ws.cell(row=row, column=2, value=cnt)
+            row += 1
+        ws.cell(
+            row=row + 1, column=1,
+            value="Detail of each policy: transaction SECPOL (tables SECPOL / SECPOLATTR).",
+        )
+    else:
+        ws.cell(row=row, column=1, value="No account carries an individual SECURITY_POLICY.")
+    _autofit(ws, {1: 44, 2: 16, 3: 62})
+
+
+def _passwords_sheet(wb: Workbook, data: ReportData) -> None:
+    ws = wb.create_sheet("Passwords")
+    ws["A1"] = "Password reuse & most common passwords"
+    ws["A1"].font = TITLE_FONT
+    cracked = [
+        sc for sc in data.scored
+        if sc.user.status.status.value == "cracked" and sc.user.status.password
+    ]
+    if not cracked:
+        ws["A3"] = "No cracked password yet."
+        return
+    counts = Counter(sc.user.status.password for sc in cracked)
+    reused = sum(c for c in counts.values() if c >= 2)
+    ws["A3"] = (
+        f"{len(cracked)} cracked account(s), {len(counts)} distinct password(s); "
+        f"{reused} share a password with at least one other."
+    )
+    row = 5
+    for c, name in enumerate(("#", "Password", "Accounts"), start=1):
+        ws.cell(row=row, column=c, value=name)
+    _style_header(ws, row, 3)
+    row += 1
+    for rank, (pw, cnt) in enumerate(counts.most_common(50), 1):
+        ws.cell(row=row, column=1, value=rank)
+        ws.cell(row=row, column=2, value=(chr(0x2022) * len(pw)) if data.hide_pwd else pw)
+        ws.cell(row=row, column=3, value=cnt)
+        row += 1
+    _autofit(ws, {1: 6, 2: 30, 3: 12})
+
+
 def build_excel(data: ReportData, output: str | Path) -> Path:
     wb = Workbook()
     wb.remove(wb.active)  # drop the default sheet
     _summary_sheet(wb, data)
     _codvn_sheet(wb, data)
+    _policy_sheet(wb, data)
+    _passwords_sheet(wb, data)
     _critical_sheet(wb, data)
     _findings_sheet(wb, data)
-    for name in ("Summary", "CODVN", "Critical rights", "Findings"):
+    for name in ("Summary", "CODVN", "Policy", "Passwords", "Critical rights", "Findings"):
         _vcenter(wb[name])
-    used: set[str] = {"Summary", "CODVN", "Critical rights", "Findings"}
+    used: set[str] = {"Summary", "CODVN", "Policy", "Passwords", "Critical rights", "Findings"}
     for sid, mandt in data.systems:
         _detail_sheet(wb, data, sid, mandt, used)
     path = Path(output)
