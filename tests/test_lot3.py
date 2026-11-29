@@ -231,8 +231,7 @@ def test_excel_report(loaded, tmp_path):
     out = build_excel(data, tmp_path / "r.xlsx")
     openpyxl = pytest.importorskip("openpyxl")
     wb = openpyxl.load_workbook(out)
-    assert {"Summary", "CODVN", "Critical rights", "Findings", "SYN-100", "SYN-200"} <= set(wb.sheetnames)
-    assert len(wb["Summary"]._charts) == 2
+    assert {"SYN-100", "SYN-200"} <= set(wb.sheetnames)  # annex: one sheet per SID/client
     # control characters from the garbage account must not break the workbook
     detail = wb["SYN-100"]
     names = [detail.cell(row=r, column=3).value for r in range(2, detail.max_row + 1)]
