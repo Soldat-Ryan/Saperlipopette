@@ -9,11 +9,6 @@ Repository: <https://gitlab.com/Soldat-Ryan/saperlipopette>
 > (CODVN, hash roles, statuses, compromise logic, findings, data-integrity rules).
 > [`docs/INVARIANTS.md`](docs/INVARIANTS.md): the guarantees the tool must always uphold.
 
-> Status: **v2**. Workspaces + USR02 import with diff, hash export, potfiles, wordlists, USH02,
-> SUIM, exploitability, score, Excel/HTML reports and findings are done. The USH02 and
-> policy-parameter parsers await confirmation against a real export. The previous single-file script
-> is kept in `legacy/` (git-ignored) for reference.
-
 ## What it is — and what it isn't
 
 Saperlipopette is an **analysis and triage** tool for the credential side of a SAP pentest, not an
@@ -274,12 +269,6 @@ python tests/fixtures/synth.py     # regenerate the synthetic fixtures
   committed. Local smoke tests on real samples live in `local/` (git-ignored too).
 - Core modules (`parsers`, `records`, `hashes`, `importer`, `queries`) only use the standard library;
   `typer`/`rich` are confined to `cli.py`/`render.py`, `openpyxl` to `reports/excel.py`.
-
-## Legacy
-
-`legacy/saperlipopette.py` is the previous single-file script. v2 covers its features and more. The
-folder is git-ignored and kept locally only for reference — delete it (`rm -r legacy/`) once you no
-longer need it.
 
 ## License
 
