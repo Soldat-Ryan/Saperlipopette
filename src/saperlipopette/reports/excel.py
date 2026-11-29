@@ -100,17 +100,24 @@ def _annex_sheet(wb: Workbook, data: ReportData, sid: str, mandt: str, used: set
     ws = wb.create_sheet(_safe_title(f"{sid}-{mandt}", used))
     st = next((s for s in data.stats if s.sid == sid and s.mandt == mandt), None)
     when = f"  ·  imported {st.imported_at}" if st and getattr(st, "imported_at", None) else ""
-    ws["A1"] = f"{sid} / client {mandt}{when}"
+    since10 = (data.since or "")[:10]
+    extra = f"  ·  new since {since10}" if since10 else ""
+    ws["A1"] = f"{sid} / client {mandt}{when}{extra}"
     ws["A1"].font = TITLE_FONT
+    cols = _COLS + (["New"] if since10 else [])
+    ncols = len(cols)
     header_row = 3
-    for c, name in enumerate(_COLS, start=1):
+    for c, name in enumerate(cols, start=1):
         ws.cell(row=header_row, column=c, value=name)
-    _style_header(ws, header_row, len(_COLS))
+    _style_header(ws, header_row, ncols)
 
     r = header_row + 1
     for src in data.rows_for(sid, mandt):
         vals = [src[i] for i in _SRC]
         vals[4] = _simple_status(src[4])  # Status -> cracked / not cracked / disabled
+        is_new = bool(since10) and bool(src[15]) and src[15] >= since10
+        if since10:
+            vals = vals + ["NEW" if is_new else ""]
         for c, v in enumerate(vals, start=1):
             cell = ws.cell(row=r, column=c, value=_clean(v))
             cell.alignment = LEFT if c in _LEFT_COLS else CENTER
@@ -125,11 +132,16 @@ def _annex_sheet(wb: Workbook, data: ReportData, sid: str, mandt: str, used: set
         if vals[8] in VALID_FILL:
             vfont = DARK if vals[8] == "not yet valid" else WHITE
             _paint(ws.cell(row=r, column=9), VALID_FILL[vals[8]], vfont)
+        if since10 and is_new:
+            _paint(ws.cell(row=r, column=ncols), "D1495B", WHITE)
         r += 1
 
     ws.freeze_panes = f"A{header_row + 1}"
-    ws.auto_filter.ref = f"A{header_row}:{get_column_letter(len(_COLS))}{header_row}"
-    _autofit(ws, {1: 6, 2: 7, 3: 22, 4: 14, 5: 13, 6: 7, 7: 20, 8: 11, 9: 14, 10: 12, 11: 44})
+    ws.auto_filter.ref = f"A{header_row}:{get_column_letter(ncols)}{header_row}"
+    widths = {1: 6, 2: 7, 3: 22, 4: 14, 5: 13, 6: 7, 7: 20, 8: 11, 9: 14, 10: 12, 11: 44}
+    if since10:
+        widths[ncols] = 8
+    _autofit(ws, widths)
     _vcenter(ws)
 
 
