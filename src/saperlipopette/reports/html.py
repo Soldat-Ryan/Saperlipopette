@@ -235,7 +235,7 @@ tr:nth-child(even) td{background:#f0f4f8}
 .card{background:#fff;border:1px solid #dbe4ee;border-radius:8px;padding:14px 18px;min-width:150px}
 .card .n{font-size:26px;font-weight:700;color:var(--navy)}.card .l{color:var(--grey);font-size:12px}
 .charts{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
-.pie{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.legend{font-size:13px}.legend div{margin:2px 0;padding:1px 5px;border-radius:4px}
+.pie{display:block}.pie svg{display:block}.legend{font-size:13px;margin-top:8px}.legend div{margin:2px 0;padding:1px 5px;border-radius:4px}
 .statuslegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 4px;font-size:13px}
 .slegrow{cursor:pointer;border-radius:4px;padding:2px 8px;transition:opacity .15s}.slegrow:hover{background:#eef2f7}
 .slice,.seg{transition:opacity .15s}
