@@ -20,7 +20,6 @@ from saperlipopette.reportdata import ReportData
 INK = "243B53"
 HEADER_FILL = PatternFill("solid", fgColor=INK)
 HEADER_FONT = Font(bold=True, color="FFFFFF")
-ZEBRA_FILL = PatternFill("solid", fgColor="F0F4F8")
 CENTER = Alignment(horizontal="center", vertical="center")
 LEFT = Alignment(horizontal="left", vertical="center")
 TITLE_FONT = Font(bold=True, size=13, color=INK)
@@ -121,8 +120,6 @@ def _annex_sheet(wb: Workbook, data: ReportData, sid: str, mandt: str, used: set
         for c, v in enumerate(vals, start=1):
             cell = ws.cell(row=r, column=c, value=_clean(v))
             cell.alignment = LEFT if c in _LEFT_COLS else CENTER
-            if (r - header_row) % 2 == 0:
-                cell.fill = ZEBRA_FILL
         if vals[3] in TYPE_FILL:
             _paint(ws.cell(row=r, column=4), TYPE_FILL[vals[3]], WHITE)
         if vals[4] in STATUS_FILL:
@@ -133,7 +130,7 @@ def _annex_sheet(wb: Workbook, data: ReportData, sid: str, mandt: str, used: set
             vfont = DARK if vals[8] == "not yet valid" else WHITE
             _paint(ws.cell(row=r, column=9), VALID_FILL[vals[8]], vfont)
         if since10 and is_new:
-            _paint(ws.cell(row=r, column=ncols), "D1495B", WHITE)
+            _paint(ws.cell(row=r, column=ncols), "6C5CE7", WHITE)
         r += 1
 
     ws.freeze_panes = f"A{header_row + 1}"
