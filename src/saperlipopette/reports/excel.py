@@ -18,13 +18,15 @@ from openpyxl.worksheet.worksheet import Worksheet
 from saperlipopette.reportdata import ReportData
 
 INK = "243B53"
+FONT = "Avenir Next"
 HEADER_FILL = PatternFill("solid", fgColor=INK)
-HEADER_FONT = Font(bold=True, color="FFFFFF")
+HEADER_FONT = Font(bold=True, color="FFFFFF", name=FONT)
 CENTER = Alignment(horizontal="center", vertical="center")
 LEFT = Alignment(horizontal="left", vertical="center")
-TITLE_FONT = Font(bold=True, size=13, color=INK)
-WHITE = Font(color="FFFFFF", bold=True)
-DARK = Font(color="1B2733", bold=True)
+TITLE_FONT = Font(bold=True, size=13, color=INK, name=FONT)
+BASE = Font(name=FONT)
+WHITE = Font(color="FFFFFF", name=FONT)
+DARK = Font(color="1B2733", name=FONT)
 
 # Colour keys mirror the HTML report.
 TYPE_FILL = {
@@ -119,6 +121,7 @@ def _annex_sheet(wb: Workbook, data: ReportData, sid: str, mandt: str, used: set
             vals = vals + ["NEW" if is_new else ""]
         for c, v in enumerate(vals, start=1):
             cell = ws.cell(row=r, column=c, value=_clean(v))
+            cell.font = BASE
             cell.alignment = LEFT if c in _LEFT_COLS else CENTER
         if vals[3] in TYPE_FILL:
             _paint(ws.cell(row=r, column=4), TYPE_FILL[vals[3]], WHITE)
