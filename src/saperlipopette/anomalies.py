@@ -13,7 +13,7 @@ import binascii
 import re
 import unicodedata
 
-from saperlipopette.account import decode_uflag
+from saperlipopette.account import LOCK_BITS
 from saperlipopette.columns import DATE_FIELDS, INT_FIELDS, TECH_FIELDS
 from saperlipopette.names import name_flags
 from saperlipopette.parsers.repair import cell_ok
@@ -76,8 +76,13 @@ def field_anomalies(raw: dict[str, str]) -> list[str]:
     if ustyp and ustyp[:1].upper() not in USER_TYPES:
         out.append(f"USTYP: unknown user type {ustyp[:1]!r}")
     uflag = (raw.get("UFLAG") or "").strip(" ")
-    if uflag.isdigit() and any(f.startswith("unknown bits") for f in decode_uflag(int(uflag))):
-        out.append(f"UFLAG: unknown lock bits ({uflag})")
+    if uflag.isdigit():
+        val = int(uflag)
+        if val & ~sum(LOCK_BITS):
+            out.append(f"UFLAG: unknown lock bits ({uflag})")
+        elif val & 1:
+            # +1 bit (1/33/65/97): documented but inconsistent lock value (SAP note 1887820)
+            out.append(f"UFLAG: inconsistent lock value ({uflag})")
     salted = (raw.get("PWDSALTEDHASH") or "").strip(" ")
     if salted and not _salted_ok(salted):
         out.append("PWDSALTEDHASH: malformed")

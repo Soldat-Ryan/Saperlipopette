@@ -6,6 +6,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import date
 
+from saperlipopette import i18n
 from saperlipopette.findings import Finding, compute_findings
 from saperlipopette.hashes import Kind, Status
 from saperlipopette.params import policy_for
@@ -66,7 +67,8 @@ class ReportData:
                 mask_password(st.password, self.hide_pwd) if st.password else "",
                 u.fields.get("CODVN") or "", _reference_label(ref) if ref else "",
                 ", ".join(sorted(s.critical)), "locked" if u.state.locked else "unlocked",
-                u.state.validity, u.fields.get("TRDAT") or "", "; ".join(u.reasons),
+                u.state.validity, u.fields.get("TRDAT") or "",
+                "; ".join(i18n.account_reason(self.lang, r) for r in u.reasons),
                 (u.cracked_at or "")[:10],
             ])  # fmt: skip
         return out

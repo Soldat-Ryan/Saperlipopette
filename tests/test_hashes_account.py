@@ -89,16 +89,16 @@ def test_status_cases():
 
 def test_uflag_and_validity():
     assert account.decode_uflag(0) == []
-    assert account.decode_uflag(192) == ["admin", "failed logons"]
-    assert account.decode_uflag(96) == ["CUA admin", "admin"]
-    assert account.decode_uflag(65) == ["admin", "unknown bits 1"]
+    assert account.decode_uflag(192) == ["admin (local)", "failed logons"]
+    assert account.decode_uflag(96) == ["admin (global/CUA)", "admin (local)"]
+    assert account.decode_uflag(65) == ["SAP BC", "admin (local)"]
     today = date(2025, 1, 1)
     recs = records()
     st = account.account_state(recs[("100", "EXPIRED")].fields, today)
     assert (st.validity, st.active) == ("expired", False)
     assert account.account_state(recs[("100", "FUTURE")].fields, today).validity == "not yet valid"
     assert account.account_state(recs[("100", "DDIC")].fields, today).active
-    assert account.lock_label(recs[("100", "LOCKED_ADM")].fields) == "locked (192: admin, failed logons)"
+    assert account.lock_label(recs[("100", "LOCKED_ADM")].fields) == "locked (192: admin (local), failed logons)"
     assert account.reasons(recs[("100", "SSO_ONLY")].fields, today) == ["password logon disabled (CODVN X)"]
     assert account.reasons(recs[("100", "REFUSR")].fields, today) == ["reference user"]
     gl = account.account_state({"GLTGB": "2025-01-01"}, today)

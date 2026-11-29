@@ -15,8 +15,9 @@ USER_TYPES = {
 }
 
 LOCK_BITS = {
-    32: "CUA admin",
-    64: "admin",
+    1: "SAP BC",
+    32: "admin (global/CUA)",
+    64: "admin (local)",
     128: "failed logons",
 }
 
@@ -28,7 +29,7 @@ def user_type_label(ustyp: str | None) -> str:
 
 
 def decode_uflag(uflag: int | None) -> list[str]:
-    """Decode the UFLAG bit field. 0 = unlocked; bits are cumulative (192 = admin + failed logons)."""
+    """Decode the UFLAG bit field. 0 = unlocked; bits are cumulative (192 = admin (local) + failed logons)."""
     if not uflag:
         return []
     out = [label for bit, label in LOCK_BITS.items() if uflag & bit]

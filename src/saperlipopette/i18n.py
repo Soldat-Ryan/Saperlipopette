@@ -4,6 +4,8 @@ for the large static HTML sections. Findings carry their title/note already tran
 
 from __future__ import annotations
 
+import re
+
 LANGS = ("en", "fr")
 
 
@@ -292,6 +294,41 @@ REASONS_FR = {
 
 def reason_label(lang: str, reason: str) -> str:
     return REASONS_FR.get(reason, reason) if norm_lang(lang) == "fr" else reason
+
+
+ACCOUNT_REASONS_FR = {
+    "password logon disabled (CODVN X)": "connexion par mot de passe désactivée (CODVN X)",
+    "reference user": "utilisateur de référence",
+    "password not known": "mot de passe inconnu",
+    "expired": "expiré",
+    "not yet valid": "pas encore valide",
+}
+LOCK_BITS_FR = {
+    "SAP BC": "SAP BC",
+    "admin (global/CUA)": "admin (global/CUA)",
+    "admin (local)": "admin (local)",
+    "failed logons": "échecs de connexion",
+}
+_LOCK_RE = re.compile(r"^locked \((\d+): (.*)\)$")
+
+
+def account_reason(lang: str, reason: str) -> str:
+    """Translate one per-account reason component (lock label, validity, CODVN X, etc.)."""
+    if norm_lang(lang) != "fr":
+        return reason
+    if reason in ACCOUNT_REASONS_FR:
+        return ACCOUNT_REASONS_FR[reason]
+    m = _LOCK_RE.match(reason)
+    if m:
+        uflag, parts = m.group(1), m.group(2)
+        fr = [
+            p.replace("unknown bits ", "bits inconnus ")
+            if p.startswith("unknown bits ")
+            else LOCK_BITS_FR.get(p, p)
+            for p in parts.split(", ")
+        ]
+        return f"verrouillé ({uflag} : {', '.join(fr)})"
+    return reason
 
 
 def xl(lang: str, key: str) -> str:
