@@ -129,7 +129,7 @@ def _finding_body(f: object, color: str) -> str:
     )
 
 
-def _svg_stacked_bars(stats: list, width: int = 980) -> str:
+def _svg_stacked_bars(stats: list, width: int = 1120) -> str:
     """One horizontal bar per system (segmented by status) plus a combined 'All systems' total bar."""
     if not stats:
         return "<p class='muted'>No data.</p>"
@@ -141,7 +141,7 @@ def _svg_stacked_bars(stats: list, width: int = 980) -> str:
                 combined[k] = combined.get(k, 0) + v
         entries.append(("All systems", combined, sum(st.accounts for st in stats)))
     maxv = max(t for _, _, t in entries) or 1
-    row_h, pad_l, pad_r, pad_t = 40, 210, 64, 12
+    row_h, pad_l, pad_r, pad_t = 46, 220, 70, 14
     height = pad_t * 2 + row_h * len(entries)
     scale = (width - pad_l - pad_r) / maxv
     parts = []
@@ -151,7 +151,9 @@ def _svg_stacked_bars(stats: list, width: int = 980) -> str:
         is_total = label == "All systems"
         weight = "700" if is_total else "400"
         if is_total:
-            parts.append(f"<line x1='{pad_l - 4}' y1='{y + 2}' x2='{width - 10}' y2='{y + 2}' stroke='#cbd5e0'/>")
+            parts.append(
+                f"<line x1='{pad_l - 4}' y1='{y + 2}' x2='{width - 10}' y2='{y + 2}' stroke='#cbd5e0'/>"
+            )
         parts.append(
             f"<text x='{pad_l - 8}' y='{mid:.0f}' font-size='15' font-weight='{weight}' "
             f"text-anchor='end' fill='#1b2733'>{_esc(label)}</text>"
