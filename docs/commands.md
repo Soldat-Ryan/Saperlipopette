@@ -1,0 +1,32 @@
+# Commands
+
+Full command reference. `saperlipopette <command> --help` is always the authoritative, up-to-date
+source for options.
+
+| Command | Purpose |
+|---|---|
+| `workspace create\|list\|use\|info\|delete [<name>] [--yes]` | Manage workspaces. `use <name>` sets the active one (`./workspaces/.current`); `delete` removes the `.db` **and** its output folder — irreversible. |
+| `import auto <file>... [--sid] [--mandant] [--format auto] [--force]` | Import many files at once, type auto-detected (USR02/USH02/SUIM/params); SID and client resolved per file, asked when missing. |
+| `import usr02 <file> --sid SID [--mandant 100] [--label prod] [--format auto] [--dry-run] [--yes] [--force]` | Import a USR02 export, one snapshot per client. |
+| `import ush02 <file> --sid SID [--mandant 100] [--label]` | Import USH02 (password change history); previous hashes become `history`. |
+| `import suim <file>... [--sid] [--mandant] [--label]` | Import SUIM exports (users authorized for a transaction). |
+| `import params <file> --sid SID [--label]` | Import password-policy parameters (RZ11/RSPARAM, experimental). |
+| `potfile [<file>...] [--format auto\|hashcat\|john]` | Import hashcat/john potfiles; with no path, the standard hashcat/john potfiles found on the system. Cracks stored by hash value. Prints which accounts it newly cracked. |
+| `hashes export [--tool hashcat\|john\|both] [--sid] [--mandant] [--role R]...` | Export uncracked hashes, one file per kind/variant/role, with suggested commands. |
+| `wordlist cracked\|escalate\|context\|defaults [--sid] [--role R]... [--user-passwords] [--hide-pwd]` | Generate wordlists. |
+| `users [--sid] [--mandant] [--active-only] [--dialog-only] [--pwned-only] [--status S]... [--suspicious-names] [--anomalies] [--unsafe-salt] [--user U]... [--hide-pwd] [--limit N]` | Accounts of the current snapshots, preceded by an exploitability summary (exploitable / critical / RFC-only / cracked), with anomalies, status, lock, validity and reason (look-alikes first). |
+| `findings [--sid] [--mandant] [--format table\|json\|csv] [--lang en\|fr] [--max-items N]` | Security and data-quality findings for the current snapshots; `--format json`/`csv` makes them scriptable (CI, `jq`, pipelines). |
+| `stats [--sid] [--mandant]` | Counters per system/client: statuses, CODVN, user types, hashes per kind/variant/role, and accounts per **exact hash combination**. |
+| `report excel\|html [--output] [--sid] [--mandant] [--hide-pwd] [--lang en\|fr] [--split] [--since YYYY-MM-DD]` | Generate the Excel accounts annex or the standalone offline HTML report. `--split` (HTML) writes one page per client; `--since` flags accounts cracked on/after a date as **NEW**. |
+| `diff --sid SID --mandant 100 [--label] [--from ID --to ID]` | Diff two snapshots (default: last two). |
+
+Global option: `--workspace/-w <name or path.db>` (env `SAPERLIPOPETTE_WORKSPACE`). Without it, the
+active workspace set by `workspace use` (`./workspaces/.current`) is used, else the only one present
+in `./workspaces/`.
+
+See [`RULES.md`](../RULES.md) for what the statuses, CODVN, roles and findings mean.
+
+**Bulk import.** `import auto` takes many files (`import auto exports/*`) and auto-detects each
+type. A batch may mix systems (prod, preprod, dev): the SID is read from a SUIM/params header when
+present, and asked per file otherwise (USR02/USH02 do not carry it); exports with no MANDT (SE16N)
+are asked for the client. A non-interactive run errors on a missing SID/client instead of prompting.
