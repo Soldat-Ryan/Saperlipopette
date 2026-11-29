@@ -98,7 +98,9 @@ def test_uflag_and_validity():
     assert (st.validity, st.active) == ("expired", False)
     assert account.account_state(recs[("100", "FUTURE")].fields, today).validity == "not yet valid"
     assert account.account_state(recs[("100", "DDIC")].fields, today).active
-    assert account.lock_label(recs[("100", "LOCKED_ADM")].fields) == "locked (192: admin (local), failed logons)"
+    assert (
+        account.lock_label(recs[("100", "LOCKED_ADM")].fields) == "locked (192: admin (local), failed logons)"
+    )
     assert account.reasons(recs[("100", "SSO_ONLY")].fields, today) == ["password logon disabled (CODVN X)"]
     assert account.reasons(recs[("100", "REFUSR")].fields, today) == ["reference user"]
     gl = account.account_state({"GLTGB": "2025-01-01"}, today)
