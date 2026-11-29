@@ -264,6 +264,7 @@ summary{cursor:pointer;font-weight:600;padding:6px 0}
 table.fnd th{position:static;background:#5b7083}td.grp{background:#eef2f7;font-weight:600;color:var(--navy)}
 tr.tot td{border-top:2px solid #9fb3c8;background:#eef2f7}
 tr.sharedpw td{background:#fde7e9}
+a[data-goto-finding]{color:#1a4f9c;font-weight:600;text-decoration:underline}
 .mini{max-width:440px}.wide{max-width:980px}.wide td{white-space:normal}
 button.copy,button.cmd{font:inherit;border:none;background:none;cursor:pointer;color:var(--navy);padding:0}
 button.copy{font-weight:600;text-decoration:underline dotted}

@@ -8,8 +8,8 @@ from pathlib import Path
 
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, Reference
+from openpyxl.chart.data_source import AxDataSource, StrRef
 from openpyxl.chart.shapes import GraphicalProperties
-from openpyxl.drawing.line import LineProperties
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
@@ -20,7 +20,6 @@ from saperlipopette.reportdata import DETAIL_COLUMNS, ReportData
 
 # Clean, modern "IT reporting" palette: slate-indigo base with purposeful accents.
 INK = "243B53"  # deep slate-indigo (headers, titles)
-GRIDLINE = "E6EBF1"  # faint cool gridlines
 HEADER_FILL = PatternFill(start_color=INK, end_color=INK, fill_type="solid")
 HEADER_FONT = Font(bold=True, color="FFFFFF")
 ZEBRA_FILL = PatternFill(start_color="F0F4F8", end_color="F0F4F8", fill_type="solid")
@@ -101,6 +100,13 @@ def _detail_sheet(wb: Workbook, data: ReportData, sid: str, mandt: str, used: se
     _autofit(ws, {1: 6, 2: 7, 3: 20, 4: 13, 5: 10, 6: 8, 7: 11, 8: 18, 9: 7, 10: 22, 11: 24, 15: 40})
 
 
+def _set_text_categories(chart, ref: str) -> None:
+    """Point a chart's category axis at TEXT cells via a strRef (Numbers crashes on numRef->text)."""
+    src = AxDataSource(strRef=StrRef(f=ref))
+    for ser in chart.series:
+        ser.cat = src
+
+
 def _summary_sheet(wb: Workbook, data: ReportData) -> None:
     ws = wb.create_sheet("Summary", 0)
     ws["A1"] = "Saperlipopette — USR02 analysis"
@@ -166,13 +172,11 @@ def _summary_sheet(wb: Workbook, data: ReportData) -> None:
         bar = BarChart()
         bar.title = "Accounts vs cracked vs exploitable"
         bar.type = "col"
-        bar.style = 10
         bar.gapWidth = 60
-        bar.y_axis.majorGridlines.spPr = GraphicalProperties(ln=LineProperties(solidFill=GRIDLINE))
+        cat_ref = f"'Summary'!${get_column_letter(13)}${header_row + 1}:${get_column_letter(13)}${last}"
         data_ref = Reference(ws, min_col=3, max_col=6, min_row=header_row, max_row=last)
-        cats = Reference(ws, min_col=13, max_col=13, min_row=header_row + 1, max_row=last)
         bar.add_data(data_ref, titles_from_data=True)
-        bar.set_categories(cats)
+        _set_text_categories(bar, cat_ref)
         for i, serie in enumerate(bar.series):
             serie.graphicalProperties = GraphicalProperties(solidFill=PALETTE[i % len(PALETTE)])
         bar.height, bar.width = chart_h, 17
@@ -180,7 +184,7 @@ def _summary_sheet(wb: Workbook, data: ReportData) -> None:
 
         stacked = BarChart()
         stacked.title = "Accounts by status, per system"
-        stacked.type = "bar"
+        stacked.type = "col"
         stacked.grouping = "stacked"
         stacked.overlap = 100
         stacked.gapWidth = 60
@@ -188,7 +192,7 @@ def _summary_sheet(wb: Workbook, data: ReportData) -> None:
             ws, min_col=mcol0, max_col=mcol0 + len(statuses_present) - 1, min_row=header_row, max_row=last
         )
         stacked.add_data(sdata, titles_from_data=True)
-        stacked.set_categories(cats)
+        _set_text_categories(stacked, cat_ref)
         for i, serie in enumerate(stacked.series):
             serie.graphicalProperties = GraphicalProperties(
                 solidFill=STATUS_COLOR.get(statuses_present[i], "6C6C6C")
