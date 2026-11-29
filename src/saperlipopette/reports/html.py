@@ -186,7 +186,7 @@ def _status_legend(status_series: list[tuple[str, int]]) -> str:
     rows = "".join(
         f"<div class='slegrow' data-status='{_attr(k)}' data-count='{v}' data-total='{total}' data-scope='Overall'>"
         f"<span class='sw' style='background:{STATUS_COLOR.get(k, '#6c6c6c')}'></span>"
-        f"{_esc(k)} — <b>{v}</b> ({v * 100 // total}%)</div>"
+        f"{_esc(k)} — <b>{v}</b> ({round(v * 100 / total)}%)</div>"
         for k, v in status_series
     )
     return f"<div class='statuslegend'>{rows}</div>"
