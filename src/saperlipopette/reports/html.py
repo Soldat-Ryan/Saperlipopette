@@ -180,7 +180,7 @@ def _status_legend(status_series: list[tuple[str, int]]) -> str:
     return f"<div class='statuslegend'>{rows}</div>"
 
 
-def _svg_pie(series: list[tuple[str, int]], size: int = 240, colors: list[str] | None = None) -> str:
+def _svg_pie(series: list[tuple[str, int]], size: int = 180, colors: list[str] | None = None) -> str:
     total = sum(v for _, v in series)
     if not total:
         return "<p class='muted'>No data.</p>"
@@ -621,8 +621,8 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <main>
 <section id="overview"><div class="cards">{cards}</div>
 <h2>Overview</h2><div class="charts">
-<div style="flex:0 1 700px"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}{status_legend}<div id="barreadout" class="muted" style="min-height:18px;font-size:13px;margin-top:4px"></div></div>
-<div style="flex:0 0 auto"><h3 class="muted">Accounts by status (overall)</h3>{_svg_pie(status_series, colors=status_colors)}</div>
+<div style="flex:1 1 440px"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}{status_legend}<div id="barreadout" class="muted" style="min-height:18px;font-size:13px;margin-top:4px"></div></div>
+<div style="flex:1 1 300px"><h3 class="muted">Accounts by status (overall)</h3>{_svg_pie(status_series, colors=status_colors)}</div>
 </div></section>
 {combo_html}
 {policy_html}
