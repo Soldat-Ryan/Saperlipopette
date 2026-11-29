@@ -129,37 +129,49 @@ def _finding_body(f: object, color: str) -> str:
     )
 
 
-def _svg_stacked_bars(stats: list, width: int = 860) -> str:
-    """One horizontal bar per system, segmented by account status (cracked / to_crack / ...)."""
+def _svg_stacked_bars(stats: list, width: int = 980) -> str:
+    """One horizontal bar per system (segmented by status) plus a combined 'All systems' total bar."""
     if not stats:
         return "<p class='muted'>No data.</p>"
-    maxv = max(st.accounts for st in stats) or 1
-    row_h, pad_l, pad_r, pad_t = 40, 200, 64, 12
-    height = pad_t * 2 + row_h * len(stats)
+    entries = [(f"{st.sid}/{st.mandt}", st.by_status, st.accounts) for st in stats]
+    if len(stats) > 1:
+        combined: dict[str, int] = {}
+        for st in stats:
+            for k, v in st.by_status.items():
+                combined[k] = combined.get(k, 0) + v
+        entries.append(("All systems", combined, sum(st.accounts for st in stats)))
+    maxv = max(t for _, _, t in entries) or 1
+    row_h, pad_l, pad_r, pad_t = 40, 210, 64, 12
+    height = pad_t * 2 + row_h * len(entries)
     scale = (width - pad_l - pad_r) / maxv
     parts = []
-    for i, st in enumerate(stats):
+    for i, (label, by_status, total) in enumerate(entries):
         y = pad_t + i * row_h
         mid = y + row_h / 2 + 4
+        is_total = label == "All systems"
+        weight = "700" if is_total else "400"
+        if is_total:
+            parts.append(f"<line x1='{pad_l - 4}' y1='{y + 2}' x2='{width - 10}' y2='{y + 2}' stroke='#cbd5e0'/>")
         parts.append(
-            f"<text x='{pad_l - 8}' y='{mid:.0f}' font-size='15' text-anchor='end' "
-            f"fill='#1b2733'>{_esc(st.sid)}/{_esc(st.mandt)}</text>"
+            f"<text x='{pad_l - 8}' y='{mid:.0f}' font-size='15' font-weight='{weight}' "
+            f"text-anchor='end' fill='#1b2733'>{_esc(label)}</text>"
         )
         x = pad_l
         for status in STATUSES:
-            c = st.by_status.get(status, 0)
+            c = by_status.get(status, 0)
             if not c:
                 continue
             w = c * scale
             color = STATUS_COLOR.get(status, "#6c6c6c")
             parts.append(
-                f"<rect class='seg' data-status='{_attr(status)}' data-count='{c}' data-total='{st.accounts}' data-scope='{_attr(st.sid)}/{_attr(st.mandt)}' x='{x:.1f}' y='{y + 6}' "
-                f"width='{w:.1f}' height='{row_h - 14}' fill='{color}'>"
-                f"<title>{_esc(st.sid)}/{_esc(st.mandt)} — {_esc(status)}: {c}</title></rect>"
+                f"<rect class='seg' data-status='{_attr(status)}' data-count='{c}' data-total='{total}' "
+                f"data-scope='{_attr(label)}' x='{x:.1f}' y='{y + 6}' width='{w:.1f}' height='{row_h - 14}' "
+                f"fill='{color}'><title>{_esc(label)} — {_esc(status)}: {c}</title></rect>"
             )
             x += w
         parts.append(
-            f"<text x='{x + 6:.1f}' y='{mid:.0f}' font-size='14' fill='#1b2733'>{st.accounts}</text>"
+            f"<text x='{x + 6:.1f}' y='{mid:.0f}' font-size='14' font-weight='{weight}' "
+            f"fill='#1b2733'>{total}</text>"
         )
     return (
         f"<svg viewBox='0 0 {width} {height}' width='100%' role='img' style='max-width:{width}px'>"
@@ -611,7 +623,6 @@ def build_html(data: ReportData, output: str | Path) -> Path:
     nav = "<nav class='nav'>" + "".join(f"<a href='#{i}'>{_esc(t)}</a>" for i, t in links) + "</nav>"
 
     big_note = " · large dataset — the Excel report may open faster" if data.total_accounts > 10_000 else ""
-    status_colors = [STATUS_COLOR.get(k, "#6c6c6c") for k, _ in status_series]
     status_legend = _status_legend(status_series)
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -621,8 +632,7 @@ def build_html(data: ReportData, output: str | Path) -> Path:
 <main>
 <section id="overview"><div class="cards">{cards}</div>
 <h2>Overview</h2><div class="charts">
-<div style="flex:1 1 440px"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}{status_legend}<div id="barreadout" class="muted" style="min-height:18px;font-size:13px;margin-top:4px"></div></div>
-<div style="flex:1 1 300px"><h3 class="muted">Accounts by status (overall)</h3>{_svg_pie(status_series, colors=status_colors)}</div>
+<div style="flex:1 1 100%"><h3 class="muted">Accounts by status, per system</h3>{_svg_stacked_bars(data.stats)}{status_legend}<div id="barreadout" class="muted" style="min-height:18px;font-size:13px;margin-top:4px"></div></div>
 </div></section>
 {combo_html}
 {policy_html}
