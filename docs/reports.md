@@ -32,5 +32,6 @@ the OWASP SAP Pentest Playbook.
 - **`report excel`** — a plain **accounts annex**: one sheet per `SID/MANDT` listing every account
   with colour-coded **Type**, **Status**, **Lock** and **Validity** columns, plus CODVN, reference
   hash, last logon and reason. Downloads as `.xlsx` (openable in Excel or Numbers).
-- Both reports accept **`--lang en|fr`** (fully translated, French included), `--hide-pwd`, and
-  **`--since YYYY-MM-DD`** to flag accounts cracked on/after a date as **NEW**.
+- Both reports accept **`--lang en|fr`** (fully translated, French included) and `--hide-pwd`.
+  Accounts cracked by the **most recent potfile import** are flagged **NEW** automatically (same
+  rule as `users`), no date to pass.

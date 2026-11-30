@@ -17,7 +17,7 @@ source for options.
 | `users [--sid] [--mandant] [--active-only] [--dialog-only] [--pwned-only] [--status S]... [--suspicious-names] [--anomalies] [--unsafe-salt] [--user U]... [--hide-pwd] [--limit N]` | Accounts of the current snapshots, preceded by an exploitability summary (exploitable / critical / RFC-only / cracked), with anomalies, status, lock, validity and reason (look-alikes first). Accounts cracked by the most recent potfile import are tagged **NEW** in the Status column. |
 | `findings [--sid] [--mandant] [--format table\|json\|csv] [--lang en\|fr] [--max-items N]` | Security and data-quality findings for the current snapshots; `--format json`/`csv` makes them scriptable (CI, `jq`, pipelines). |
 | `stats [--sid] [--mandant]` | Counters per system/client: statuses, CODVN, user types, hashes per kind/variant/role, and accounts per **exact hash combination**. |
-| `report excel\|html [--output] [--sid] [--mandant] [--hide-pwd] [--lang en\|fr] [--split] [--since YYYY-MM-DD]` | Generate the Excel accounts annex or the standalone offline HTML report. `--split` (HTML) writes one page per client; `--since` flags accounts cracked on/after a date as **NEW**. |
+| `report excel\|html [--output] [--sid] [--mandant] [--hide-pwd] [--lang en\|fr] [--split]` | Generate the Excel accounts annex or the standalone offline HTML report. `--split` (HTML) writes one page per client. Accounts cracked by the most recent potfile import are flagged **NEW** automatically. |
 | `diff --sid SID --mandant 100 [--label] [--from ID --to ID]` | Diff two snapshots (default: last two). |
 
 Global option: `--workspace/-w <name or path.db>` (env `SAPERLIPOPETTE_WORKSPACE`). Without it, the

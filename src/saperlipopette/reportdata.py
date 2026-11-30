@@ -93,11 +93,12 @@ def assemble(
     today: date | None = None,
     hide_pwd: bool = False,
     max_items: int = 100_000,
-    since: str | None = None,
     lang: str = "en",
 ) -> ReportData:
     from saperlipopette.db import now_iso
 
+    # NEW marking is automatic: the accounts cracked by the most recent potfile import.
+    since = conn.execute("SELECT MAX(imported_at) FROM cracks").fetchone()[0]
     stats = compute_stats(conn, sid, mandt)
     scored = compute_scores(conn, sid, mandt, today)
     findings = compute_findings(conn, sid, mandt, today, max_items=max_items, lang=lang)

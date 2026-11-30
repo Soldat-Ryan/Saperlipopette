@@ -133,8 +133,8 @@ saperlipopette diff --sid PRD --mandant 310            # last two snapshots
   full accounts table with critical transactions, a legend and a data-collection guide.
 - `report excel` — a plain **accounts annex**: one sheet per `SID/MANDT` with colour-coded Type,
   Status, Lock and Validity columns.
-- Both take `--lang en|fr` (fully translated, French included), `--hide-pwd`, and
-  `--since YYYY-MM-DD` to flag accounts cracked on/after a date as **NEW**. Detail in
+- Both take `--lang en|fr` (fully translated, French included) and `--hide-pwd`;
+  accounts cracked by the most recent potfile import are flagged **NEW** automatically. Detail in
   [`docs/reports.md`](docs/reports.md).
 
 ## Workspaces and snapshots
