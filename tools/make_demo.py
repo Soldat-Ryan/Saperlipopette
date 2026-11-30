@@ -145,7 +145,7 @@ rows.append(build(C1, "Z_BASIS_ADM", "I", "A", pw="monkey"))  # cracked
 cracked_pw["monkey"] = "monkey"
 rows.append(build(C1, "JMARTIN", "G", "A", pw="dragon"))  # cracked (PASSCODE)
 cracked_pw["dragon"] = "dragon"
-rows.append(build(C1, "PDURAND", "I", "A", pw="Summer2024!"))  # partial (BCODE only)
+rows.append(build(C1, "PDURAND", "I", "A", pw="Summer24!"))  # partial (BCODE only, escalatable)
 rows.append(build(C1, "CPETIT", "H", "A", pw=strong(), SECURITY_POLICY="ZPWD_STRICT"))  # strong -> to_crack
 
 # state / tamper showcases
@@ -240,7 +240,7 @@ synth.write_params(
 )
 
 # ---- demo wordlist (exact crackable passwords, so cracking is instant on camera) ----
-wl = sorted(set(cracked_pw) | {"summer20"})  # summer20 cracks PDURAND's BCODE -> partial
+wl = sorted(set(cracked_pw) | {"summer24"})  # summer24 cracks PDURAND's BCODE -> partial
 (OUT / "demo.wordlist").write_text("\n".join(wl) + "\n", encoding="utf-8")
 
 # ---- QA: every produced hash must verify, and default accounts must be detected ----
@@ -256,7 +256,7 @@ samples = {
     "DDIC": "19920706",
     "TMSADM": "ADMIN",
     "SMD_ADMIN": "init1234",
-    "PDURAND": "Summer2024!",
+    "PDURAND": "Summer24!",
 }
 by_name = {(r["MANDT"], r["BNAME"]): r for r in rows}
 ok = True
