@@ -612,6 +612,12 @@ def wordlist_cmd(
     success(f"{kind}: {res.count} entr(ies) -> {res.path}")
     for name, extra in res.extra.items():
         info(f"  {name}: {extra}")
+    if kind == "escalate" and res.count:
+        ro = f" -r {res.extra['rules']}" if "rules" in res.extra else ""
+        console.print(t("\nCrack the PWDSALTEDHASH with it to recover the full password:", "bold"))
+        console.print(t(f"  hashcat -a 0 -m 10300 <pwdsaltedhash file> {res.path}{ro}", "cyan"))
+        console.print(t(f"  hashcat -a 0 -m 35000 <pwdsaltedhash file> {res.path}{ro}", "cyan"))
+        console.print(t(f"  john --format=saph --wordlist={res.path} <pwdsaltedhash file>", "cyan"))
     if user_passwords:
         up = wordlists.export_user_passwords(conn, path, sid, hide_pwd)
         success(f"user:password: {up.count} account(s) -> {up.path}")

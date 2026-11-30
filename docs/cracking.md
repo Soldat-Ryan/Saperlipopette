@@ -35,6 +35,7 @@ saperlipopette wordlist escalate --sid PRD        # BCODE partials -> case varia
 Wordlists (`wordlist <kind>`, deduplicated, under `workspaces/<ws>/wordlists/`):
 `cracked` (every cracked password, old ones included), `escalate` (case variants of partial BCODE
 cracks + a `.rules` file; PASSCODE cracks as PWDSALTEDHASH candidates), `context` (from an optional
-`context.toml`), `defaults` (public SAP default passwords). `--user-passwords` also writes a
+`context.toml`), `defaults` (public SAP default passwords). After `escalate`, the suggested
+hashcat/john commands to re-crack the PWDSALTEDHASH with the new wordlist (+ rules) are printed. `--user-passwords` also writes a
 `SID<TAB>client<TAB>BNAME<TAB>password` file. Status semantics (`cracked`/`partial`/`to_crack`…) are
 in [`RULES.md` §3](../RULES.md#3-account-status).
