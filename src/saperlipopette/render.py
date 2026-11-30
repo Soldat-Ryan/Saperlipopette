@@ -68,7 +68,8 @@ def render_name_checks(plan: ImportPlan) -> None:
     for group in plan.lookalikes:
         err_console.print(
             Text.assemble(
-                ("[!!] LOOK-ALIKE ACCOUNTS: ", "bold white on red"),
+                ("[!!] LOOK-ALIKE ACCOUNTS:", "bold white on red"),
+                " ",
                 Text("  ↔  ").join(Text(printable(n), "bold red") for n in group),
                 ("  (distinct accounts for SAP, each with its own password)", "red"),
             )
