@@ -180,8 +180,6 @@ def users_table(users: Iterable[UserView], hide_pwd: bool = False) -> Table:
         st = u.status
         ref = u.reference
         via = st.via.value if st.via else ""
-        if st.verify:
-            via += " (verify)"
         if u.default_password:
             via += " (default)"
         pwd = mask_password(st.password, hide_pwd)

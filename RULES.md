@@ -72,8 +72,8 @@ KAT, because a wrong implementation would cause silent false negatives.
 
 | Status | Meaning |
 |---|---|
-| `cracked` | Reference hash cracked, or PASSCODE cracked in CODVN G/I (same password, case-sensitive). In CODVN I this is flagged `verify`: confirm it on PWDSALTEDHASH. |
-| `partial` | Only the BCODE is cracked while the reference is PASSCODE/PWDSALTEDHASH: the first 8 characters are known, uppercase → escalate. |
+| `cracked` | Reference hash cracked. In CODVN G the PASSCODE **is** the reference, so cracking it counts. In CODVN I the reference is PWDSALTEDHASH: a support-PASSCODE crack alone is a `partial` lead, not `cracked` (proven, never presumed — let hashcat/john confirm it on the PWDSALTEDHASH). |
+| `partial` | A lead toward the reference, not yet proven: either the BCODE is cracked (first 8 chars known, uppercase → escalate), or (CODVN I) the support PASSCODE is cracked (the exact candidate is known, case-sensitive) → re-crack the PWDSALTEDHASH with it. |
 | `to_crack` | Reference hash present, not cracked. |
 | `password_disabled` | CODVN X: logon through SSO/SNC/certificate only. Nothing to crack; **not usable with a password even if active**. Visible in `users` (CODVN and Reason columns), `--status password_disabled` and `stats`. |
 | `no hash` | No usable hash. |
@@ -82,11 +82,13 @@ A cracked `stale` or `history` hash never makes an account `cracked`: it feeds t
 
 ### Status transitions (cracking)
 
-- `cracked`: reference hash cracked, **or** PASSCODE cracked in CODVN G/I (same password). In
-  CODVN I this is flagged `verify` — confirm it on PWDSALTEDHASH.
-- `partial`: only the BCODE is cracked while the reference is PASSCODE/PWDSALTEDHASH — the first 8
-  chars (uppercase) are known. `wordlist escalate` expands them to all case variants, plus a hashcat
-  rules file to go past 8 characters.
+- `cracked`: the reference hash is cracked. CODVN G's reference is the PASSCODE, so cracking it
+  counts; CODVN I's reference is the PWDSALTEDHASH, so a support-PASSCODE crack alone does **not**
+  count (see `partial`) — the account is cracked once hashcat/john actually crack the PWDSALTEDHASH.
+- `partial`: a lead toward the reference. Either the BCODE is cracked (first 8 chars, uppercase) —
+  `wordlist escalate` expands them to all case variants plus a hashcat rules file to go past 8
+  characters — or (CODVN I) the support PASSCODE is cracked, giving the exact candidate; `wordlist
+  escalate` re-emits it so you can crack the PWDSALTEDHASH and reach `cracked`.
 - A cracked `stale` or `history` hash is an **old** password: it feeds `wordlist cracked`
   (filterable with `--role`) but **never** flips the account to `cracked`.
 

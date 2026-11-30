@@ -107,7 +107,7 @@ def wordlist_escalate(conn: sqlite3.Connection, db_path: Path, sid: str | None =
         if st.status == Status.PARTIAL and st.known_prefix:
             candidates.extend(case_variants(st.known_prefix))
             has_8 = has_8 or len(st.known_prefix) == 8
-        elif st.status == Status.CRACKED and st.via == Kind.PASSCODE and st.password:
+        elif st.status == Status.PARTIAL and st.via == Kind.PASSCODE and st.password:
             candidates.append(wordlist_token(st.password, "utf-8"))
     path = _wl_dir(db_path, sid) / f"escalate{_suffix(sid)}.wordlist"
     result = WordlistResult(path, _write(path, candidates))

@@ -53,11 +53,12 @@ def test_potfile_moves_accounts_to_the_right_status(loaded, tmp_path):
     assert res.tool == "hashcat/john"
     assert res.ignored == 1
     assert res.no_match == 1
-    assert set(res.accounts_newly_cracked) == {"DDIC", "TMSADM", "FCODE"}
+    assert set(res.accounts_newly_cracked) == {"DDIC", "FCODE"}  # TMSADM (CODVN I) is only a passcode lead
     by = {u.bname: u for u in queries.load_users(conn, "SYN", "100")}
     assert by["DDIC"].status.status == Status.CRACKED and by["DDIC"].status.password == "Summer2024!"
     tms = by["TMSADM"].status
-    assert (tms.status, tms.verify, tms.password) == (Status.CRACKED, True, "Passcode:With:Colons")
+    # CODVN I: passcode cracked but PWDSALTEDHASH not -> partial lead, candidate kept
+    assert tms.status == Status.PARTIAL and tms.password == "Passcode:With:Colons"
     jdoe = by["J.DOE"].status
     assert jdoe.status == Status.PARTIAL and jdoe.known_prefix == "PART8CHR"
     assert by["FCODE"].status.status == Status.CRACKED

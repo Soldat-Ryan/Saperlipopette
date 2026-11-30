@@ -160,7 +160,6 @@ class AccountStatus:
     status: Status
     password: str | None = None
     via: Kind | None = None  # hash whose crack gives the password
-    verify: bool = False  # PASSCODE cracked in CODVN I: confirm on PWDSALTEDHASH
     known_prefix: str | None = None  # partial: first 8 chars (upper) from BCODE
 
 
@@ -185,11 +184,17 @@ def account_status(codvn: str, hashes: Iterable[HashRow], cracked: CrackLookup) 
     pwd = cracked(ref.kind, ref.value)
     if pwd is not None:
         return AccountStatus(Status.CRACKED, pwd, ref.kind)
-    passcode = pick(Kind.PASSCODE, Role.REFERENCE, Role.SUPPORT)
-    if c in ("G", "I") and passcode:
-        pwd = cracked(Kind.PASSCODE, passcode.value)
-        if pwd is not None:
-            return AccountStatus(Status.CRACKED, pwd, Kind.PASSCODE, verify=c == "I")
+    # CODVN I: the PASSCODE is a *support* hash of the current password. Cracking it yields a
+    # candidate for the real reference (PWDSALTEDHASH) but does not prove the account; let
+    # hashcat/john confirm it on the reference (wordlist escalate re-emits the candidate). Until
+    # the PWDSALTEDHASH itself is cracked, it stays a lead -> partial. (CODVN G: the PASSCODE is
+    # the reference, so it is already handled as CRACKED above.)
+    if c == "I":
+        passcode = pick(Kind.PASSCODE, Role.SUPPORT)
+        if passcode:
+            pwd = cracked(Kind.PASSCODE, passcode.value)
+            if pwd is not None:
+                return AccountStatus(Status.PARTIAL, pwd, Kind.PASSCODE)
     bcode = pick(Kind.BCODE, Role.SUPPORT)
     if bcode:
         pwd = cracked(Kind.BCODE, bcode.value)

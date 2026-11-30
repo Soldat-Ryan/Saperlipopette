@@ -65,19 +65,15 @@ def test_status_cases():
     tms = f[("100", "TMSADM")]
     assert _status("TMSADM", {}).status == Status.TO_CRACK
     st = _status("TMSADM", {(Kind.PWDSALTEDHASH, tms["PWDSALTEDHASH"]): "Secret1!"})
-    assert (st.status, st.password, st.via, st.verify) == (
-        Status.CRACKED,
-        "Secret1!",
-        Kind.PWDSALTEDHASH,
-        False,
-    )
+    assert (st.status, st.password, st.via) == (Status.CRACKED, "Secret1!", Kind.PWDSALTEDHASH)
     st = _status("TMSADM", {(Kind.PASSCODE, tms["PASSCODE"]): "Secret1!"})
-    assert (st.status, st.via, st.verify) == (Status.CRACKED, Kind.PASSCODE, True)
+    # CODVN I: a support-PASSCODE crack is a lead, not proof -> partial until the PWDSALTEDHASH is cracked
+    assert (st.status, st.via, st.password) == (Status.PARTIAL, Kind.PASSCODE, "Secret1!")
     st = _status("TMSADM", {(Kind.BCODE, tms["BCODE"]): "SECRET1!"})
     assert (st.status, st.known_prefix) == (Status.PARTIAL, "SECRET1!")
     jd = f[("100", "J.DOE")]
     st = _status("J.DOE", {(Kind.PASSCODE, jd["PASSCODE"]): "pw"})
-    assert (st.status, st.verify) == (Status.CRACKED, False)
+    assert st.status == Status.CRACKED  # CODVN G: the PASSCODE is the reference
     assert _status("J.DOE", {(Kind.BCODE, jd["BCODE"]): "PW"}).status == Status.PARTIAL
     stale = f[("100", "STALE_BC")]
     assert _status("STALE_BC", {(Kind.BCODE, stale["BCODE"]): "OLD"}).status == Status.TO_CRACK
