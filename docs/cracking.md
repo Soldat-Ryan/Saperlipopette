@@ -36,6 +36,11 @@ Wordlists (`wordlist <kind>`, deduplicated, under `workspaces/<ws>/wordlists/`):
 `cracked` (every cracked password, old ones included), `escalate` (case variants of partial BCODE
 cracks + a `.rules` file; PASSCODE cracks as PWDSALTEDHASH candidates), `context` (from an optional
 `context.toml`), `defaults` (public SAP default passwords). After `escalate`, the suggested
-hashcat/john commands to re-crack the PWDSALTEDHASH with the new wordlist (+ rules) are printed. `--user-passwords` also writes a
+hashcat/john commands to re-crack the PWDSALTEDHASH with the new wordlist (+ rules) are printed.
+
+In **CODVN I**, cracking only the support PASSCODE leaves the account `partial` (not `cracked`): the
+exact candidate is known but the reference is the PWDSALTEDHASH. `escalate` re-emits that candidate so
+hashcat/john crack the PWDSALTEDHASH and the account reaches `cracked` on re-import (proven, never
+presumed). CODVN F/G, where the PASSCODE *is* the reference, go straight to `cracked`. `--user-passwords` also writes a
 `SID<TAB>client<TAB>BNAME<TAB>password` file. Status semantics (`cracked`/`partial`/`to_crack`…) are
 in [`RULES.md` §3](../RULES.md#3-account-status).
