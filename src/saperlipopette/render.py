@@ -67,9 +67,11 @@ def render_name_checks(plan: ImportPlan) -> None:
     """Look-alike accounts first: in a pentest they are the most valuable oddity."""
     for group in plan.lookalikes:
         err_console.print(
-            Text("[!!] LOOK-ALIKE ACCOUNTS: ", style="bold white on red")
-            + Text("  ↔  ").join(Text(printable(n), style="bold red") for n in group)
-            + Text("  (distinct accounts for SAP, each with its own password)", style="red")
+            Text.assemble(
+                ("[!!] LOOK-ALIKE ACCOUNTS: ", "bold white on red"),
+                Text("  ↔  ").join(Text(printable(n), "bold red") for n in group),
+                ("  (distinct accounts for SAP, each with its own password)", "red"),
+            )
         )
     if plan.name_flags:
         flags = ", ".join(f"{flag}: {n}" for flag, n in sorted(plan.name_flags.items(), key=lambda x: -x[1]))
