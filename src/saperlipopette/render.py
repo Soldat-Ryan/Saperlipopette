@@ -169,7 +169,7 @@ def anomalies_cell(u: UserView) -> Text:
     return Text("; ").join(parts)
 
 
-def users_table(users: Iterable[UserView], hide_pwd: bool = False) -> Table:
+def users_table(users: Iterable[UserView], hide_pwd: bool = False, new_since: str | None = None) -> Table:
     table = Table(header_style="bold white on #00205B")
     for col in (
         "SID", "Client", "BNAME", "Anomalies", "Type", "Status", "Password", "Via", "CODVN",
@@ -189,13 +189,18 @@ def users_table(users: Iterable[UserView], hide_pwd: bool = False) -> Table:
         reasons = list(u.reasons)
         if u.unsafe_salt_reason:
             reasons.append(f"BCODE/PASSCODE not exported ({u.unsafe_salt_reason}) — crack manually")
+        status_cell = Text(st.status.value, style=STATUS_STYLE[st.status])
+        if new_since and u.cracked_at == new_since:
+            status_cell = Text.assemble(
+                (st.status.value, STATUS_STYLE[st.status]), ("  NEW", "bold black on bright_green")
+            )
         table.add_row(
             t(u.system),
             t(u.mandt),
             t(u.bname, "bold red" if u.lookalike_of else "bold"),
             anomalies_cell(u),
             t(u.state.user_type, TYPE_STYLE.get(ustyp, "")),
-            t(st.status.value, STATUS_STYLE[st.status]),
+            status_cell,
             t(pwd, "bold red" if st.status == Status.CRACKED else "yellow"),
             t(via),
             t(u.fields.get("CODVN") or "-", "magenta" if u.fields.get("CODVN") == "X" else ""),

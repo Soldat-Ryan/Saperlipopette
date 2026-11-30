@@ -690,8 +690,9 @@ def users_cmd(
         users = users[:limit]
     smap = {(sc.user.sid, sc.user.mandt, sc.bname): sc for sc in compute_scores(conn, sid, mandant)}
     shown_scored = [smap[k] for u in users if (k := (u.sid, u.mandt, u.bname)) in smap]
+    latest_crack = conn.execute("SELECT MAX(imported_at) FROM cracks").fetchone()[0]
     console.print(exploitability_summary(shown_scored))
-    console.print(users_table(users, hide_pwd))
+    console.print(users_table(users, hide_pwd, new_since=latest_crack))
     info(f"{len(users)} account(s) shown out of {total} matching")
 
 
