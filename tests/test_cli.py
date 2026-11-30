@@ -87,9 +87,9 @@ def test_workspace_delete(run, tmp_path):
 
 
 def test_workspace_use(run):
-    run("workspace", "create", "w1")
-    run("workspace", "create", "w2")
-    assert run("workspace", "info").exit_code == 1  # ambiguous: no selection
+    run("workspace", "create", "w1", "--no-use")
+    run("workspace", "create", "w2", "--no-use")
+    assert run("workspace", "info").exit_code == 1  # ambiguous: no selection, nothing active
     assert run("workspace", "use", "w1").exit_code == 0
     r = run("workspace", "info")
     assert r.exit_code == 0 and "w1" in r.output
@@ -120,3 +120,13 @@ def test_users_exploitability_summary(run, fixtures):
     run("-w", "client", "import", "usr02", str(fixtures["se16"]), "--sid", "SYN", "--yes")
     r = run("-w", "client", "users")
     assert r.exit_code == 0 and "exploitable:" in r.output
+
+
+def test_workspace_create_activates(run):
+    run("workspace", "create", "client")
+    r = run("workspace", "use")  # no name -> show the active one
+    assert r.exit_code == 0 and "client" in r.output
+    r = run("workspace", "create", "second", "--no-use")
+    assert r.exit_code == 0
+    r = run("workspace", "use")
+    assert "client" in r.output and "second" not in r.output

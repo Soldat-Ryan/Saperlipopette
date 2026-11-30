@@ -5,7 +5,7 @@ source for options.
 
 | Command | Purpose |
 |---|---|
-| `workspace create\|list\|use\|info\|delete [<name>] [--yes]` | Manage workspaces. `use <name>` sets the active one (`./workspaces/.current`); `delete` removes the `.db` **and** its output folder — irreversible. |
+| `workspace create\|list\|use\|info\|delete [<name>] [--yes]` | Manage workspaces. `create <name>` also makes it active (like Metasploit's `workspace -a`; `--no-use` to skip); `use <name>` switches the active one (`./workspaces/.current`); `delete` removes the `.db` **and** its output folder — irreversible. |
 | `import auto <file>... [--sid] [--mandant] [--format auto] [--force]` | Import many files at once, type auto-detected (USR02/USH02/SUIM/params); SID and client resolved per file, asked when missing. |
 | `import usr02 <file> --sid SID [--mandant 100] [--label prod] [--format auto] [--dry-run] [--yes] [--force]` | Import a USR02 export, one snapshot per client. |
 | `import ush02 <file> --sid SID [--mandant 100] [--label]` | Import USH02 (password change history); previous hashes become `history`. |

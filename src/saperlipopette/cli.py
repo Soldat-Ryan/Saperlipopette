@@ -113,13 +113,22 @@ def _fail(exc: Exception) -> None:
 
 
 @workspace_app.command("create")
-def workspace_create(name: Annotated[str, typer.Argument(help="Workspace (client) name.")]) -> None:
-    """Create an empty workspace."""
+def workspace_create(
+    name: Annotated[str, typer.Argument(help="Workspace (client) name.")],
+    use: Annotated[
+        bool, typer.Option("--use/--no-use", help="Also make it the active workspace (default).")
+    ] = True,
+) -> None:
+    """Create a workspace and make it active (like Metasploit's `workspace -a`)."""
     try:
         path = db.create_workspace(name)
+        activated = False
+        if use and path.parent == db.DEFAULT_DIR:
+            db.set_current(path.stem)
+            activated = True
     except KNOWN_ERRORS as exc:
         _fail(exc)
-    success(f"workspace created: {path}")
+    success(f"workspace created and active: {path}" if activated else f"workspace created: {path}")
 
 
 @workspace_app.command("list")
