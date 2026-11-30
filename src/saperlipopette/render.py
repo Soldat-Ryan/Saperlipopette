@@ -189,7 +189,7 @@ def users_table(users: Iterable[UserView], hide_pwd: bool = False) -> Table:
         ustyp = u.fields.get("USTYP") or ""
         reasons = list(u.reasons)
         if u.unsafe_salt_reason:
-            reasons.append(f"hash not exportable: {u.unsafe_salt_reason}")
+            reasons.append(f"BCODE/PASSCODE not exported ({u.unsafe_salt_reason}) — crack manually")
         table.add_row(
             t(u.system),
             t(u.mandt),

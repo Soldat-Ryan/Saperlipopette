@@ -42,7 +42,7 @@ class ExportResult:
         """Suggested commands, de-duplicated, ordered by kind then variant."""
         out: list[str] = []
         for hf in sorted(self.files, key=lambda f: (f.kind.value, f.variant, f.tool.value if f.tool else "")):
-            rel = hf.path.name
+            rel = hf.path  # exact path, copy-pastable from any cwd
             if hf.tool in (None, Tool.HASHCAT) and hf.mode.hashcat:
                 out.append(f"hashcat -a 0 -m {hf.mode.hashcat} {rel} <wordlist>    # {_label(hf)}")
             if hf.tool in (None, Tool.JOHN) and hf.mode.john:
