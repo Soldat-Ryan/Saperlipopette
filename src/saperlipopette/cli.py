@@ -613,11 +613,20 @@ def wordlist_cmd(
     for name, extra in res.extra.items():
         info(f"  {name}: {extra}")
     if kind == "escalate" and res.count:
-        ro = f" -r {res.extra['rules']}" if "rules" in res.extra else ""
-        console.print(t("\nCrack the PWDSALTEDHASH with it to recover the full password:", "bold"))
-        console.print(t(f"  hashcat -a 0 -m 10300 <pwdsaltedhash file> {res.path}{ro}", "cyan"))
-        console.print(t(f"  hashcat -a 0 -m 35000 <pwdsaltedhash file> {res.path}{ro}", "cyan"))
-        console.print(t(f"  john --format=saph --wordlist={res.path} <pwdsaltedhash file>", "cyan"))
+        wl = res.path.resolve()
+        ro = f" -r {res.extra['rules'].resolve()}" if "rules" in res.extra else ""
+        psh_files = sorted(db.output_dir(path).glob("*/hashes/*.pwdsaltedhash.*"))
+        console.print("\nCrack the PWDSALTEDHASH with it to recover the full password:", style="bold")
+        if psh_files:
+            for f in psh_files:
+                mode = "35000" if "512" in f.name else "10300"
+                console.print(f"  hashcat -a 0 -m {mode} {f.resolve()} {wl}{ro}", style="cyan")
+                console.print(f"  john --format=saph --wordlist={wl} {f.resolve()}", style="cyan")
+        else:
+            console.print(
+                f"  hashcat -a 0 -m 10300 <pwdsaltedhash file> {wl}{ro}   (run 'hashes export' first)",
+                style="cyan",
+            )
     if user_passwords:
         up = wordlists.export_user_passwords(conn, path, sid, hide_pwd)
         success(f"user:password: {up.count} account(s) -> {up.path}")
