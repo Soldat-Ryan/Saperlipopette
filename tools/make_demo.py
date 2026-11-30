@@ -198,6 +198,12 @@ rows += bulk(C2, "PRDUSR", 1, 200)
 c3 = bulk(C3, "DEVUSR", 1, 50)
 rows += c3
 
+# two CODVN I accounts that STAY partial: the 8-char BCODE cracks, but the strong full password is
+# beyond escalate's reach, so PWDSALTEDHASH is never recovered -- keeps the 'partial' status on screen.
+# (appended after bulk() so the deterministic RNG stream of the bulk accounts is unchanged.)
+rows.append(build(C1, "RWEBER", "I", "A", pw="Spring07$KtzQ9"))   # stays partial (BCODE prefix spring07)
+rows.append(build(C1, "GMOREAU", "I", "A", pw="Autumn31&Vwk2"))   # stays partial (BCODE prefix autumn31)
+
 # split by client / format
 r100 = [r for r in rows if r["MANDT"] == C1]
 r200 = [r for r in rows if r["MANDT"] == C2]
@@ -240,7 +246,7 @@ synth.write_params(
 )
 
 # ---- demo wordlist (exact crackable passwords, so cracking is instant on camera) ----
-wl = sorted(set(cracked_pw) | {"summer24"})  # summer24 cracks PDURAND's BCODE -> partial
+wl = sorted(set(cracked_pw) | {"summer24", "spring07", "autumn31"})  # BCODE prefixes -> partial leads
 (OUT / "demo.wordlist").write_text("\n".join(wl) + "\n", encoding="utf-8")
 
 # ---- QA: every produced hash must verify, and default accounts must be detected ----
@@ -257,6 +263,8 @@ samples = {
     "TMSADM": "ADMIN",
     "SMD_ADMIN": "init1234",
     "PDURAND": "Summer24!",
+    "RWEBER": "Spring07$KtzQ9",
+    "GMOREAU": "Autumn31&Vwk2",
 }
 by_name = {(r["MANDT"], r["BNAME"]): r for r in rows}
 ok = True

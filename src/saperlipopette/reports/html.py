@@ -275,6 +275,7 @@ summary{cursor:pointer;font-weight:600;padding:6px 0}
 table.fnd th{position:static;background:#5b7083}td.grp{background:#eef2f7;font-weight:600;color:var(--navy)}
 tr.tot td{border-top:2px solid #9fb3c8;background:#eef2f7}
 tr.sharedpw td{background:#fde7e9}
+.pwgrp{display:inline-block;vertical-align:top;margin:0 18px 4px 0}.pwgrp .sys{display:inline-block;color:var(--grey);font-size:12px;margin-right:6px}.pwgrp .copy{margin:1px 3px 1px 0}
 a[data-goto-finding]{color:#1a4f9c;font-weight:600;text-decoration:underline}
 .mini{max-width:440px}.wide{max-width:980px}.wide td{white-space:normal}
 button.copy,button.cmd{font:inherit;border:none;background:none;cursor:pointer;color:var(--navy);padding:0}
@@ -579,20 +580,35 @@ def build_html(data: ReportData, output: str | Path) -> Path:
             return chr(0x2022) * len(pw) if data.hide_pwd else pw
 
         pw_rows = ""
+        cap = 24  # logins shown per password before collapsing to "+N more"
         for rank, (pw, c) in enumerate(counts.most_common(15), 1):
             accts = by_pw.get(pw, [])
-            chips = " ".join(
-                f"<span class='muted'>{_esc(sid)}/{_esc(mandt)}</span> "
-                f"<button class='copy' data-copy=\"{_attr(bn)}\" title='Copy login'>{_esc(bn)}</button>"
-                for sid, mandt, bn in accts[:20]
-            )
+            groups: dict[tuple[str, str], list[str]] = {}
+            for sid, mandt, bn in accts:
+                groups.setdefault((sid, mandt), []).append(bn)
+            shown = 0
+            blocks = []
+            for (sid, mandt), names in groups.items():
+                if shown >= cap:
+                    break
+                take = names[: cap - shown]
+                shown += len(take)
+                logins = " ".join(
+                    f"<button class='copy' data-copy=\"{_attr(bn)}\" title='Copy login'>{_esc(bn)}</button>"
+                    for bn in take
+                )
+                blocks.append(
+                    f"<span class='pwgrp'><span class='sys'>{_esc(sid)}/{_esc(mandt)}</span>{logins}</span>"
+                )
             more = (
-                f" <span class='muted'>+{len(accts) - 20} {_t('pw.more')}</span>" if len(accts) > 20 else ""
+                f" <span class='muted'>+{len(accts) - shown} {_t('pw.more')}</span>"
+                if len(accts) > shown
+                else ""
             )
             cls = " class='sharedpw'" if c >= 2 else ""
             pw_rows += (
                 f"<tr{cls}><td>{rank}</td><td><code>{_esc(_mask(pw))}</code></td>"
-                f"<td>{c}</td><td>{chips}{more}</td></tr>"
+                f"<td>{c}</td><td>{''.join(blocks)}{more}</td></tr>"
             )
         has_reused = any(getattr(f, "key", "") == "reused_passwords" for f in data.findings)
         link = (
