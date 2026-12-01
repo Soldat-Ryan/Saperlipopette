@@ -8,10 +8,11 @@ version = "2.0.0.dev1"
 description = "Offline toolkit to exploit SAP USR02 dumps during authorized pentests: hash tracking, cracking workflow, rights cross-check, reporting."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Proprietary" }
+license = { text = "MIT" }
 authors = [{ name = "Julia Couppey" }]
 keywords = ["sap", "pentest", "usr02", "hashcat", "john"]
 classifiers = [
+    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
