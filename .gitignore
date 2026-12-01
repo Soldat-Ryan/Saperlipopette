@@ -1,0 +1,45 @@
+# Real client data — never commit
+SAMPLES/
+workspaces/
+*.db
+*.db-journal
+*.pot
+*.potfile
+*.xlsx
+*.html
+!src/**/templates/*.html
+
+# Generated outputs
+output/
+*/hashes/
+*/wordlists/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Local smoke tests on real samples
+local/
+
+# Real cracked passwords — never commit
+potfiles_examples/
+
+# Legacy scaffolding (local only; contains real client data)
+legacy/
+output.png
+
+# macOS
+.DS_Store
+
+# Recording helpers (not part of the tool)
+demo-magic.sh
+demo.sh
+
+# Demo screencast GIFs — hosted externally, not committed
+demo/*.gif
