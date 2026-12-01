@@ -445,6 +445,7 @@ def import_auto(
     rows: list[tuple[str, str, str, str]] = []
     for f in sorted(files, key=lambda f: order.get(kinds[f], 9)):
         kind = kinds[f]
+        type_label = kind
         row_sid = ""
         try:
             if kind == "usr02":
@@ -464,6 +465,8 @@ def import_auto(
                 status = (
                     f"{stored} account(s)" if stored else "identical snapshot, skipped"
                 ) + f" · client {', '.join(sorted(clients))}"
+                if plans:
+                    type_label = f"usr02 · {plans[0].format}"
             elif kind == "ush02":
                 row_sid = resolve_sid(f, kind)
                 res = mandant_retry(
@@ -489,7 +492,7 @@ def import_auto(
                 status = "skipped (type not recognized)"
         except KNOWN_ERRORS as exc:
             status = f"ERROR: {exc}"
-        rows.append((f.name, kind, row_sid, status))
+        rows.append((f.name, type_label, row_sid, status))
 
     sids_seen = sorted({s for _, _, s, _ in rows if s})
     title = f"Auto-import · {len(files)} file(s)" + (f" · SID {', '.join(sids_seen)}" if sids_seen else "")
