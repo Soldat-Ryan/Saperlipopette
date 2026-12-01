@@ -466,7 +466,7 @@ def import_auto(
                     f"{stored} account(s)" if stored else "identical snapshot, skipped"
                 ) + f" · client {', '.join(sorted(clients))}"
                 if plans:
-                    type_label = f"usr02 · {plans[0].format}"
+                    type_label = f"usr02 · {plans[0].format.upper()}"
             elif kind == "ush02":
                 row_sid = resolve_sid(f, kind)
                 res = mandant_retry(
