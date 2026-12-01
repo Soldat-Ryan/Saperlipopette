@@ -164,8 +164,6 @@ cracked_pw["orange"] = "orange"
 rows.append(build(C1, "Z_RFC_PROD", "I", "C", pw=strong()))
 rows.append(build(C1, " Z_RFC_PROD", "I", "C", pw="shadow"))  # cracked look-alike!
 cracked_pw["shadow"] = "shadow"
-# control-character garbage name
-rows.append(build(C1, synth.GARBAGE, "H", "A", pw=strong()))
 
 
 # ---- bulk accounts ----
@@ -201,8 +199,8 @@ rows += c3
 # two CODVN I accounts that STAY partial: the 8-char BCODE cracks, but the strong full password is
 # beyond escalate's reach, so PWDSALTEDHASH is never recovered -- keeps the 'partial' status on screen.
 # (appended after bulk() so the deterministic RNG stream of the bulk accounts is unchanged.)
-rows.append(build(C1, "RWEBER", "I", "A", pw="Spring07$KtzQ9"))   # stays partial (BCODE prefix spring07)
-rows.append(build(C1, "GMOREAU", "I", "A", pw="Autumn31&Vwk2"))   # stays partial (BCODE prefix autumn31)
+rows.append(build(C1, "RWEBER", "I", "A", pw="Spring07$KtzQ9"))  # stays partial (BCODE prefix spring07)
+rows.append(build(C1, "GMOREAU", "I", "A", pw="Autumn31&Vwk2"))  # stays partial (BCODE prefix autumn31)
 
 # split by client / format
 r100 = [r for r in rows if r["MANDT"] == C1]
