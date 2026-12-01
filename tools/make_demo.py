@@ -160,10 +160,6 @@ rows.append(build(C1, "SVC_ARCHIVE", "H", "S", pw=strong(), issha512=True, SECUR
 rows.append(build(C1, "KFONTAINE", "H", "A", pw=strong(), issha512=True))
 rows.append(build(C1, "NROUSSEL", "H", "A", pw="orange", issha512=True))
 cracked_pw["orange"] = "orange"
-# look-alikes: leading space makes a distinct account
-rows.append(build(C1, "Z_RFC_PROD", "I", "C", pw=strong()))
-rows.append(build(C1, " Z_RFC_PROD", "I", "C", pw="shadow"))  # cracked look-alike!
-cracked_pw["shadow"] = "shadow"
 
 
 # ---- bulk accounts ----
@@ -254,7 +250,6 @@ checked = 0
 samples = {
     "Z_BASIS_ADM": "monkey",
     "JMARTIN": "dragon",
-    " Z_RFC_PROD": "shadow",
     "SAPCPIC": "ADMIN",
     "SAP*": "PASS",
     "DDIC": "19920706",
