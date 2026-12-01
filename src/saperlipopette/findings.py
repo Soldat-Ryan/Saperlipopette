@@ -194,10 +194,12 @@ def compute_findings(
         if len(group) > 1:
             sids = {g.user.sid for g in group}
             scope = "across SIDs" if len(sids) > 1 else "same SID"
-            reused.append(
-                f"{len(group)} accounts share a password ({scope}): "
-                + ", ".join(_label(g) for g in group[:8])
-            )
+            bysys: dict[tuple[str, str], list[str]] = {}
+            for g in group[:12]:
+                bysys.setdefault((g.user.sid, g.user.mandt), []).append(printable(g.user.bname))
+            parts = "; ".join(f"{s}/{m} " + " ".join(n) for (s, m), n in bysys.items())
+            extra = f" (+{len(group) - 12} more)" if len(group) > 12 else ""
+            reused.append(f"{len(group)} accounts share a password ({scope}): {parts}{extra}")
     reused.sort(key=lambda x: -int(x.split()[0]))
     add("reused_passwords", "medium", "Passwords reused between accounts", reused)
 
@@ -222,7 +224,7 @@ def compute_findings(
         groups_by_system[(s.user.sid, s.user.mandt)].append(s.user.bname)
     for (ssid, smandt), names in groups_by_system.items():
         for g in lookalike_groups(names):
-            look.append(f"{ssid}/{smandt}: " + " <-> ".join(f'"{n}"' for n in g))
+            look.append(f"{ssid}/{smandt}: " + " <-> ".join(printable(n) for n in g))
     add(
         "lookalike",
         "high",
@@ -233,7 +235,7 @@ def compute_findings(
 
     # 7. Accounts with corrupted names (control characters).
     corrupt = [
-        f'{s.user.sid}/{s.user.mandt}: "{printable(s.user.bname)}"'
+        f"{s.user.sid}/{s.user.mandt}: {printable(s.user.bname)}"
         for s in scored
         if has_control_chars(s.user.bname)
     ]

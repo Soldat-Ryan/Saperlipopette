@@ -106,8 +106,13 @@ def printable(value: str) -> str:
             code = ord(ch)
             out.append(f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}")
     text = "".join(out)
-    # Leading/trailing spaces are invisible but meaningful (" ADMIN" is not "ADMIN"): quote.
-    return f'"{text}"' if text[:1] == " " or text[-1:] == " " else text
+    # Leading/trailing spaces are invisible but meaningful (" ADMIN" is not "ADMIN"). Mark them with
+    # U+2423 OPEN BOX so the name stays unquoted (clean in JSON/CSV/notes) while the space stays visible.
+    if text[:1] == " " or text[-1:] == " ":
+        lead = len(text) - len(text.lstrip(" "))
+        trail = len(text) - len(text.rstrip(" "))
+        text = "\u2423" * lead + text.strip(" ") + "\u2423" * trail
+    return text
 
 
 def has_control_chars(value: str) -> bool:

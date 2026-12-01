@@ -641,7 +641,10 @@ def users_cmd(
     mandant: Annotated[Optional[str], typer.Option("--mandant", "-m", help="Only this client.")] = None,
     active_only: Annotated[bool, typer.Option("--active-only", help="Unlocked and within validity.")] = False,
     dialog_only: Annotated[bool, typer.Option("--dialog-only", help="Dialog users (USTYP A) only.")] = False,
-    pwned_only: Annotated[bool, typer.Option("--pwned-only", help="Accounts with a known or partial password (cracked + partial).")] = False,
+    pwned_only: Annotated[
+        bool,
+        typer.Option("--pwned-only", help="Accounts with a cracked (proven) password."),
+    ] = False,
     status: Annotated[
         Optional[list[str]],
         typer.Option("--status", "-s", help=f"Filter on status (repeatable): {', '.join(STATUSES)}."),

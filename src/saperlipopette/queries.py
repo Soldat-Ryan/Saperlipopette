@@ -285,7 +285,7 @@ def filter_users(
             continue
         if dialog_only and u.fields.get("USTYP") != "A":
             continue
-        if pwned_only and u.status.status not in (Status.CRACKED, Status.PARTIAL):
+        if pwned_only and u.status.status != Status.CRACKED:
             continue
         if wanted and u.status.status not in wanted:
             continue
