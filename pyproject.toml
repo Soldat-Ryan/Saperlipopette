@@ -34,7 +34,7 @@ dev = [
 saperlipopette = "saperlipopette.cli:main"
 
 [project.urls]
-Repository = "https://gitlab.com/Soldat-Ryan/saperlipopette"
+Repository = "https://github.com/Soldat-Ryan/Saperlipopette"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/saperlipopette"]

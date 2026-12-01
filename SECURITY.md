@@ -29,9 +29,9 @@ If you find a security issue **in Saperlipopette itself** (e.g. a parser crash o
 path traversal, an unsafe file write), please report it privately — do **not** open a public issue
 with a working exploit.
 
-- Preferred: open a **confidential issue** on the GitLab project
-  (<https://gitlab.com/Soldat-Ryan/saperlipopette>); or
-- email **julia.couppey@gmail.com**.
+- Preferred: use GitHub's **private vulnerability reporting** (repository → Security → Report a
+  vulnerability — <https://github.com/Soldat-Ryan/Saperlipopette/security/advisories/new>); or
+- email **tadlos.nayr@proton.me**.
 
 Please include the version or commit, the platform, and minimal steps to reproduce. Reports are
 acknowledged within a few days. Coordinated disclosure is appreciated: please allow reasonable time
