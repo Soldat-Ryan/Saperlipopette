@@ -1,9 +1,13 @@
-# Saperlipopette
+Saperlipopette
 
 Offline toolkit to exploit a SAP **USR02** table retrieved during an **authorized** SAP pentest:
 snapshot tracking, hash roles per `CODVN`, cracking workflow, rights cross-check and reporting.
 
-Repository: <https://gitlab.com/Soldat-Ryan/saperlipopette>
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/b6ea9dd1-bed4-4e7d-a192-af45f41c4902" alt="Saperlipopette demo — import, crack, escalate, report" width="800">
+</p>
+
+Repository: <https://github.com/Soldat-Ryan/Saperlipopette>
 
 > **Docs** — the full manual lives in [`docs/`](docs/) (commands, exports, cracking, reports).
 > [`RULES.md`](RULES.md) explains how a USR02 table is read and classified (CODVN, roles, statuses,
@@ -79,7 +83,7 @@ See [`SECURITY.md`](SECURITY.md).
 Python ≥ 3.11, macOS or Linux, 100 % offline once installed.
 
 ```sh
-git clone git@gitlab.com:Soldat-Ryan/saperlipopette.git
+git clone https://github.com/Soldat-Ryan/Saperlipopette.git
 cd saperlipopette
 pipx install .               # recommended — isolated CLI install
 # or, if you use uv:
@@ -116,6 +120,34 @@ saperlipopette stats
 saperlipopette users --sid PRD --active-only --dialog-only
 saperlipopette users --status password_disabled
 saperlipopette diff --sid PRD --mandant 310            # last two snapshots
+```
+
+### Try it on the bundled demo data
+
+Fully synthetic sample data ships in [`demo/`](demo/) — clone the repo and run the whole flow end to end:
+
+```sh
+saperlipopette workspace create dmo-demo                      # create + activate a workspace
+saperlipopette import usr02 demo/DMO-100-SE16-USR02.txt --sid DMO --yes
+saperlipopette import auto  demo/DMO-300-SE16N-USR02.txt --sid DMO   # type + format auto-detected (asks for the client: 300)
+
+saperlipopette users                                         # status, lock, validity and the reason per account
+saperlipopette stats                                         # which hashes each account holds
+
+saperlipopette hashes export --tool both                     # hash files + ready hashcat / john commands
+# crack the exported hashes (wordlist: demo/demo.wordlist), then feed the potfile back:
+saperlipopette potfile                                       # reports exactly which accounts it just cracked
+saperlipopette users --status cracked -s partial --hide-pwd  # cracked (proven) + partial leads, masked
+
+saperlipopette wordlist escalate                             # reuse cracked BCODE/PASSCODE to attack PWDSALTEDHASH
+# crack again with the printed command, then re-import — a partial flips to fully cracked:
+saperlipopette potfile
+
+saperlipopette import params demo/DMO-RSPARAM.txt --sid DMO  # password policy (RSPARAM)
+saperlipopette import suim   --sid DMO demo/DMO-SUIM-*.txt   # critical rights (SUIM)
+saperlipopette findings                                      # every finding in one place (--format json|csv to export)
+saperlipopette report html  --output dmo-report.html         # self-contained offline report (add --lang fr)
+saperlipopette report excel --output dmo-annexe.xlsx         # colour-coded accounts annex
 ```
 
 ## Documentation
