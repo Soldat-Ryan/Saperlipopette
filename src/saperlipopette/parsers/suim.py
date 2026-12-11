@@ -40,8 +40,8 @@ _TCODE = re.compile(
     re.IGNORECASE,
 )
 _CHECKER = re.compile(r"(?:V.rifi.|Contr.l.)\s+par\s+(\S+)|Checked\s+by\s+(\S+)", re.IGNORECASE)
-# BNAME column header: FR "Utilisateur", EN "User name".
-_USER_HEADER = re.compile(r"Utilisat|User\s*name", re.IGNORECASE)
+# BNAME column header: FR "Utilisateur" (or abbreviated "Util."), EN "User name".
+_USER_HEADER = re.compile(r"Utilis|Util\.|User\s*name", re.IGNORECASE)
 # The OTHER SUIM report ("Transactions per user"): one user -> many tcodes. Its table header is
 # "Transaction Code | Transaction text"; the user is the selection criterion.
 _TX_HEADER = re.compile(r"Transaction\s+Code|Code\s+(?:de\s+)?transaction", re.IGNORECASE)

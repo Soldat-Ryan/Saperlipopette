@@ -52,6 +52,28 @@ def test_suim_parse_all_modes(tmp_path, mode, delimiter):
         assert " LEADING" in res.bnames
 
 
+def test_suim_parse_abbreviated_user_header(tmp_path):
+    # Real exports abbreviate the user column header as "Util." (not the full "Utilisateur").
+    dash = "-" * 60
+    text = (
+        "01.01.2026  Edition de liste dynamique  1\n" + dash + "\n"
+        "Nbre utilisateurs s\u00e9lectionn\u00e9s:  3\n\n"
+        "Syst\u00e8me  ABC  Mandant  100  V\u00e9rifi\u00e9 par  TESTER  01.01.2026\n\n"
+        "Crit\u00e8res de s\u00e9lection :\n"
+        "Code de transaction  SE16\n" + dash + "\n"
+        "|  Util. |Nom complet |Groupe |Bloqu\u00e9|Type |Util. r\u00e9f.|Directive|\n" + dash + "\n"
+        "|  DDIC | | | |B Syst. | | |\n"
+        "|  SAP* | | | |A Dial. | | |\n"
+        "|  J.DOE | | | |A Dial. | | |\n" + dash + "\n"
+    )
+    f = tmp_path / "util.txt"
+    f.write_bytes(text.encode("utf-8"))
+    res = parse_suim(read_text_file(f))
+    assert res.sid == "ABC"
+    assert res.mandt == "100"
+    assert res.tcode == "SE16"
+    assert res.bnames == ["DDIC", "SAP*", "J.DOE"]
+
 @pytest.mark.parametrize("delimiter", ["pipe", "tab"])
 def test_suim_tcodes_per_user(tmp_path, delimiter):
     tcodes = ["SE16", "SM49", "/ASU/START", "SUB%", "ZCUST"]  # incl. a '%' tcode and a Z-tcode
