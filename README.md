@@ -128,6 +128,16 @@ python tests/fixtures/synth.py     # regenerate the synthetic fixtures
 - Core modules (`parsers`, `records`, `hashes`, `importer`, `queries`) use the standard library only;
   `typer` / `rich` are confined to `cli.py` / `render.py`, `openpyxl` to `reports/excel.py`.
 
+## Feedback
+
+Saperlipopette has been validated on synthetic fixtures and a handful of real exports, but SAP
+export formats vary a lot between systems and releases. If you run it on yours, I'd love to hear
+what works and what breaks — open an issue or get in touch.
+
+If a file fails to parse, you don't need to share sensitive data: run
+`saperlipopette anonymize <file>` to produce a structure-only copy (headers, delimiters and layout
+preserved, every value masked) and send me that — it's enough to reproduce and fix the bug.
+
 ## License
 
 **MIT** — see [`LICENSE`](LICENSE). Provenance of the SAP hash algorithms and their constants
