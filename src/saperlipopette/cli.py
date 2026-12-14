@@ -106,6 +106,8 @@ def _open():
 
 def _fail(exc: Exception) -> None:
     error(str(exc))
+    if isinstance(exc, (ParseError, SuimParseError)):
+        info("to share this file for debugging without leaking data: saperlipopette anonymize <file>")
     raise typer.Exit(1)
 
 

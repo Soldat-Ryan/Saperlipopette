@@ -30,7 +30,7 @@ See [`RULES.md`](../RULES.md) for what the statuses, CODVN, roles and findings m
 **Anonymizing a problematic file.** `anonymize` needs no workspace. It reproduces the exact
 structure a parser sees (so a format/parsing bug still reproduces) while removing every real
 value, so a file that fails to import can be shared for debugging without leaking data.
-It masks values only — always review the output before sharing.
+It masks values only — always review the output before sharing. When an import fails to parse a file, the error points to this command.
 
 **Bulk import.** `import auto` takes many files (`import auto exports/*`) and auto-detects each
 type. A batch may mix systems (prod, preprod, dev): the SID is read from a SUIM/params header when
