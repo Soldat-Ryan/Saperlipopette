@@ -1,5 +1,6 @@
 # Saperlipopette — documentation
 
+- **[Scope](scope.md)** — what the tool answers, SSO landscapes, and the hash model.
 - **[Commands](commands.md)** — full CLI reference.
 - **[Supported exports](exports.md)** — accepted formats and how to produce them in SAP.
 - **[Cracking workflow](cracking.md)** — export → crack → potfile → wordlists.
