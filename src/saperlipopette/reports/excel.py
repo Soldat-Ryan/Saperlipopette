@@ -3,6 +3,10 @@
 Mirrors the HTML Accounts tables: SID, Client, BNAME, Type, Status (cracked / not cracked / disabled),
 CODVN, Reference hash, Lock, Validity, Last logon, Reason. Type / Status / Lock / Validity are colour
 coded. The sheet title carries the snapshot's import datetime.
+
+Status here is deliberately binary (compromised: yes/no): the HTML report's "partial" status
+folds into "not cracked", because the annex answers one question per account, not the nuance of
+how a hash was proven. See docs/reports.md.
 """
 
 from __future__ import annotations
