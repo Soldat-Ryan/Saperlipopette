@@ -143,7 +143,7 @@ def workspace_list() -> None:
     current = db.get_current()
     for p in paths:
         mark = "*" if p.stem == current else " "
-        console.print(t(f"{mark} {p.stem}  ({p})"))
+        console.print(f"{mark} ", t(f"{p.stem}  ({p})"), sep="")
 
 
 @workspace_app.command("use")
@@ -210,10 +210,10 @@ def workspace_delete(
     conn.close()
     out = db.output_dir(path)
     warn(f"About to delete workspace '{path.stem}' (cannot be undone):")
-    console.print(t(f"  database       {path}"))
+    console.print("  ", t(f"database       {path}"), sep="")
     if out.is_dir():
-        console.print(t(f"  output folder  {out}/ (hashes, wordlists, reports)"))
-    console.print(t(f"  {n_sys} system(s), {n_snap} snapshot(s), {n_cracks} crack(s)"))
+        console.print("  ", t(f"output folder  {out}/ (hashes, wordlists, reports)"), sep="")
+    console.print("  ", t(f"{n_sys} system(s), {n_snap} snapshot(s), {n_cracks} crack(s)"), sep="")
     if not yes:
         if not sys.stdin.isatty():
             _fail(db.WorkspaceError("non-interactive session: pass --yes to confirm the deletion"))
