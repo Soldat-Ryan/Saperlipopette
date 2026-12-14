@@ -74,6 +74,7 @@ def test_suim_parse_abbreviated_user_header(tmp_path):
     assert res.tcode == "SE16"
     assert res.bnames == ["DDIC", "SAP*", "J.DOE"]
 
+
 @pytest.mark.parametrize("delimiter", ["pipe", "tab"])
 def test_suim_tcodes_per_user(tmp_path, delimiter):
     tcodes = ["SE16", "SM49", "/ASU/START", "SUB%", "ZCUST"]  # incl. a '%' tcode and a Z-tcode

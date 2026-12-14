@@ -33,15 +33,50 @@ def _norm(token: str) -> str:
 # (Table headers are kept verbatim, so column field codes need not be listed here.)
 _LABEL_WORDS: tuple[str, ...] = (
     # SUIM metadata (FR + EN)
-    "Syst\u00e8me", "System", "Mandant", "Client", "Nbre",
-    "utilisateurs", "utilisateur", "s\u00e9lectionn\u00e9s", "s\u00e9lectionn\u00e9es",
-    "Number", "of", "Users", "Selected", "entr\u00e9es",
-    "V\u00e9rifi\u00e9", "Contr\u00f4l\u00e9", "par", "Checked", "by", "Crit\u00e8res",
-    "Code", "de", "transaction", "Edition", "liste", "dynamique",
-    "Dynamic", "List", "Display", "selection", "criteria",
-    "pour", "sel", "complexe", "roles", "profils",
+    "Syst\u00e8me",
+    "System",
+    "Mandant",
+    "Client",
+    "Nbre",
+    "utilisateurs",
+    "utilisateur",
+    "s\u00e9lectionn\u00e9s",
+    "s\u00e9lectionn\u00e9es",
+    "Number",
+    "of",
+    "Users",
+    "Selected",
+    "entr\u00e9es",
+    "V\u00e9rifi\u00e9",
+    "Contr\u00f4l\u00e9",
+    "par",
+    "Checked",
+    "by",
+    "Crit\u00e8res",
+    "Code",
+    "de",
+    "transaction",
+    "Edition",
+    "liste",
+    "dynamique",
+    "Dynamic",
+    "List",
+    "Display",
+    "selection",
+    "criteria",
+    "pour",
+    "sel",
+    "complexe",
+    "roles",
+    "profils",
     # USR02 SE16 list block
-    "Table", "USR02", "Displayed", "Fields", "Fixed", "Columns", "Width",
+    "Table",
+    "USR02",
+    "Displayed",
+    "Fields",
+    "Fixed",
+    "Columns",
+    "Width",
 )
 _LABELS: frozenset[str] = frozenset(_norm(w) for w in _LABEL_WORDS)
 
@@ -72,7 +107,7 @@ def structure_only(text: str) -> str:
     header_seen = False
     for raw in text.splitlines(keepends=True):
         body = raw.rstrip("\r\n")
-        eol = raw[len(body):]
+        eol = raw[len(body) :]
         if _SEP.match(body):  # separator / blank -> keep
             out.append(raw)
         elif _is_delimited(body):
@@ -84,4 +119,3 @@ def structure_only(text: str) -> str:
         else:  # metadata -> keep label words, mask the rest
             out.append(_scrub_metadata(body) + eol)
     return "".join(out)
-
