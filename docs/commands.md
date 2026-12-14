@@ -19,12 +19,18 @@ source for options.
 | `stats [--sid] [--mandant]` | Counters per system/client: statuses, CODVN, user types, hashes per kind/variant/role, and accounts per **exact hash combination**. |
 | `report excel\|html [--output] [--sid] [--mandant] [--hide-pwd] [--lang en\|fr] [--split]` | Generate the Excel accounts annex or the standalone offline HTML report. `--split` (HTML) writes one page per client. Accounts cracked by the most recent potfile import are flagged **NEW** automatically. |
 | `diff --sid SID --mandant 100 [--label] [--from ID --to ID]` | Diff two snapshots (default: last two). |
+| `anonymize FILE... [--out PATH]` | Structure-only copy of an export, safe to share when a file fails to parse: keeps headers, delimiters, widths, separators and anomalies; replaces every value (user names, hashes, SIDs, clients, names, dates) with same-length placeholders. Writes `<name>.anon<ext>`; never overwrites the source. |
 
 Global option: `--workspace/-w <name or path.db>` (env `SAPERLIPOPETTE_WORKSPACE`). Without it, the
 active workspace set by `workspace use` (`./workspaces/.current`) is used, else the only one present
 in `./workspaces/`.
 
 See [`RULES.md`](../RULES.md) for what the statuses, CODVN, roles and findings mean.
+
+**Anonymizing a problematic file.** `anonymize` needs no workspace. It reproduces the exact
+structure a parser sees (so a format/parsing bug still reproduces) while removing every real
+value, so a file that fails to import can be shared for debugging without leaking data.
+It masks values only — always review the output before sharing.
 
 **Bulk import.** `import auto` takes many files (`import auto exports/*`) and auto-detects each
 type. A batch may mix systems (prod, preprod, dev): the SID is read from a SUIM/params header when

@@ -843,5 +843,42 @@ def report_cmd(
         )
 
 
+@app.command("anonymize")
+def anonymize_cmd(
+    files: Annotated[list[Path], typer.Argument(help="Export file(s) to anonymize.")],
+    out: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--out", "-o", help="Output path (one input file only). Default: <name>.anon<ext> next to source."
+        ),
+    ] = None,
+) -> None:
+    """Write a structure-only copy of an export, safe to share when a file fails to parse.
+
+    Keeps everything a parser sees -- headers, column labels, delimiters, widths, separators,
+    control characters and anomalies -- and replaces every value (user names, hashes, SIDs, client
+    numbers, full names, dates) with same-length placeholders. No real data survives. The source is
+    never overwritten; review the output before sharing.
+    """
+    from saperlipopette.anonymize import structure_only
+
+    if out is not None and len(files) > 1:
+        _fail(ValueError("--out takes a single input file; omit it to anonymize several"))
+    for file in files:
+        if not file.exists():
+            _fail(db.WorkspaceError(f"file not found: {file}"))
+        dest = out if out is not None else file.with_suffix(f".anon{file.suffix}")
+        if dest.resolve() == file.resolve():
+            _fail(ValueError(f"refusing to overwrite the source: {file}"))
+        tf = read_text_file(file)
+        anon = structure_only(tf.text)
+        try:
+            dest.write_text(anon, encoding=tf.encoding)
+        except (LookupError, UnicodeEncodeError):
+            dest.write_text(anon, encoding="utf-8")
+        success(f"anonymized -> {dest}")
+    warn("structure-only: check the output before sharing")
+
+
 def main() -> None:
     app()
