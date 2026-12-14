@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "saperlipopette"
-version = "2.0.0.dev1"
+version = "2.0.0"
 description = "Offline toolkit to exploit SAP USR02 dumps during authorized pentests: hash tracking, cracking workflow, rights cross-check, reporting."
 readme = "README.md"
 requires-python = ">=3.11"
